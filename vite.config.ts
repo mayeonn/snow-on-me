@@ -24,19 +24,20 @@ function askingText(): Plugin {
   };
 }
 
-/** 사이트와 함께 배포하는 서드파티 코드와 글꼴, 그리고 그 라이선스 파일 */
+/** 사이트와 함께 배포하는 서드파티 코드, 글꼴, 모델과 그 라이선스 파일(레포 루트 기준 경로) */
 const THIRD_PARTY: Record<string, readonly string[]> = {
-  '@mediapipe/tasks-vision': ['LICENSE', 'NOTICE'],
-  pretendard: ['dist/LICENSE.txt'],
+  '@mediapipe/tasks-vision': [
+    'node_modules/@mediapipe/tasks-vision/LICENSE',
+    'node_modules/@mediapipe/tasks-vision/NOTICE',
+  ],
+  pretendard: ['node_modules/pretendard/dist/LICENSE.txt'],
+  'selfie_segmenter.tflite': ['src/vision/selfie_segmenter.LICENSE'],
 };
 
 /** 함께 배포하는 서드파티의 라이선스 원문을 사이트에 싣는다. */
 function thirdPartyNotices(): Plugin {
   const text = Object.entries(THIRD_PARTY)
-    .flatMap(([name, files]) => [
-      name,
-      ...files.map((file) => read(`node_modules/${name}/${file}`)),
-    ])
+    .flatMap(([name, files]) => [name, ...files.map((file) => read(file))])
     .join('\n\n');
   return {
     name: 'third-party-notices',

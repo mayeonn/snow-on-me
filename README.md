@@ -10,7 +10,7 @@
 
 - **언어·빌드:** TypeScript(strict), Vite, Vitest
 - **렌더링:** Canvas 2D. 화면 대부분을 매 프레임 캔버스에 다시 그리기 때문에 UI 프레임워크를 쓰지 않았습니다.
-- **사람 인식:** MediaPipe `tasks-vision`, Google의 Selfie Segmenter 모델([Apache 2.0](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square))
+- **사람 인식:** MediaPipe `tasks-vision`, Google의 Selfie Segmenter 모델
 - **배포:** Vercel. PR마다 미리보기 주소가 만들어집니다.
 - **구조:** `입력 프레임 → vision → domain → ui` ([architecture.md](docs/architecture.md))
   - 눈 시뮬레이션을 맡은 `domain` 계층은 브라우저 API에 의존하지 않으므로, 카메라 없이도 테스트할 수 있습니다.
@@ -23,26 +23,26 @@
 2. **구현 설명 없는 리뷰:** 리뷰어가 구현 의도에 맞춰 코드를 읽지 않도록, [리뷰어 에이전트](.claude/agents/reviewer.md)에게는 구현 과정의 설명 없이 브랜치 이름만 전달합니다.
 3. **실기기 검증:** AI가 확인할 수 없는 실제 사용감은 휴대폰에서 직접 사용해 보며 확인합니다.
 
-AI의 제안을 바꾼 결정은 PR 본문에 "AI 제안 → 결정 → 이유" 형식으로 기록했습니다. 작업 규칙 전체는 [CLAUDE.md](CLAUDE.md)에 있습니다.
+AI의 제안을 바꾼 결정은 PR 본문에 "AI 제안 → 결정 → 이유" 형식으로 기록했습니다. 작업 규칙은 [CLAUDE.md](CLAUDE.md)에, 리뷰 기준은 [reviewer.md](.claude/agents/reviewer.md)에 있습니다.
 
 ## 사례
 
 ### 1. 상태 표로 해결한 카메라 켜기·끄기 경합 (기준 1)
 
 - **상황:** 기능을 하나씩 덧붙이던 PR([#19](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/19-pr.md))에서 카메라 상태 사이에 경합이 반복해서 발생했습니다.
-- **판단:** 해당 PR을 닫고, 카메라의 상태 5개와 상태를 바꾸는 이벤트 10개를 표로 먼저 정의했습니다([#20](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/20-issue.md)). 표의 각 칸을 정할 때는 "구조 단순함 60 : 편리 40"을 주된 기준으로 삼아 AI의 제안 네 가지를 바꿨습니다([#22](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/22-pr.md)).
+- **판단:** 해당 PR을 닫고, 카메라의 상태 5개와 상태를 바꾸는 이벤트 10개를 표로 먼저 정의했습니다([#20](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/20-issue.md)). 표를 정하는 과정에서는 주로 "구조 단순함 60 : 편리 40"을 기준으로 삼아 AI의 제안 네 가지를 바꿨습니다([#22](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/22-pr.md)).
 - **결과:** 표에 정의한 상태 전이를 구현했고, 표의 50칸 모두를 [테스트](src/ui/camera-life.test.ts)로 검증합니다.
 
 ### 2. 리뷰어가 머지 전에 막은 녹화 결함 (기준 2)
 
 - **상황:** 녹화 화질과 발열 문제를 개선한 PR([#21](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/21-pr.md))을 구현한 뒤, 리뷰어에게 브랜치 이름만 전달해 검토를 맡겼습니다.
 - **판단:** 리뷰어는 `captureStream(30)`이 화면 그리기와 별개로 동작하는 30fps 타이머로 프레임을 담기 때문에, 화면에 그린 프레임이 녹화에서 빠질 수 있다고 보고 머지를 차단했습니다.
-- **결과:** `captureStream()`에서 프레임 속도 지정을 제거해, 캔버스가 바뀔 때마다 프레임이 녹화되도록 수정했습니다([f4d9b0a](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/changes/commit-f4d9b0a.md), [차단 기록](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/21-pr.md#comment-01)).
+- **결과:** `captureStream()`에서 프레임 속도 지정을 제거해, 캔버스가 바뀔 때마다 프레임이 녹화되도록 수정했습니다([f4d9b0a](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/changes/commit-f4d9b0a.md), [사후 기록](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/21-pr.md#comment-01)).
 
 ### 3. 실기기 검증으로 바꾼 AI 제안 (기준 3)
 
 - **상황:** AI의 제안에 따라 화면 비율을 바꾸는 버튼을 구현했습니다([#11](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/11-pr.md)).
-- **판단:** 실제 휴대폰에서 사용해 보니 기기를 돌려도 화면이 따라서 바뀌지 않았기 때문에, 기기의 화면 방향을 따르는 방식으로 바꾸기로 했습니다.
+- **판단:** 실제 휴대폰에서 사용해 보니 기기를 돌려도 촬영 방향이 처음 켤 때 정한 그대로였기 때문에, 기기의 화면 방향을 따르는 방식으로 바꾸기로 했습니다.
 - **결과:** 버튼을 없애고, 기기를 돌리면 촬영 방향과 화면 배치가 함께 바뀌도록 수정했습니다([#15](https://github.com/mayeonn/snow-on-me/blob/main/docs/development-history/records/15-pr.md)).
 
 | <img src="docs/orientation-before.jpg" alt="버튼을 눌러 16:9로 바꾼 세로 폰 화면" width="220"> | <img src="docs/orientation-after.jpg" alt="가로로 돌린 폰 화면" width="435"> |
@@ -53,4 +53,8 @@ AI의 제안을 바꾼 결정은 PR 본문에 "AI 제안 → 결정 → 이유" 
 
 - 사람을 인식하는 작업은 브라우저 안에서만 처리합니다.
 - 영상은 사용자가 직접 저장하거나 공유하지 않는 한 기기 밖으로 나가지 않습니다.
-- 배포된 사이트에서는 보안 헤더(CSP)가 다른 출처로 보내는 요청을 차단합니다([자세히](docs/architecture.md#영상은-기기-밖으로-나가지-않는다)).
+- 배포된 사이트에서는 보안 헤더(CSP)가 다른 출처로 데이터를 보내는 요청(fetch, 스크립트, 이미지 등)을 차단합니다([자세히](docs/architecture.md#영상은-기기-밖으로-나가지-않는다)).
+
+## 라이선스
+
+[MIT](LICENSE). 단, 사람 인식 모델 `src/vision/selfie_segmenter.tflite`는 Google이 배포한 모델로 Apache License 2.0을 따릅니다([모델과 라이선스](docs/architecture.md#모델과-라이선스)).
