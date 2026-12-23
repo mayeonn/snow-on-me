@@ -78,9 +78,16 @@ export class PersonSegmenter {
     this.context = context;
   }
 
-  /** 모델을 영상 모드로 불러온다. */
+  /** 모델을 영상 모드로 불러온다. GPU로 만들지 못하면 CPU로 만든다. */
   static async load(): Promise<PersonSegmenter> {
-    return new PersonSegmenter(await create(pickDelegate()));
+    const delegate = pickDelegate();
+    try {
+      return new PersonSegmenter(await create(delegate));
+    } catch (error) {
+      // WebGL2가 있어도 GPU 실행을 지원하지 않는 기기가 있다. 연결이 끊겨 받지 못한 것이면 다시 받아도 같다.
+      if (delegate === 'CPU' || !navigator.onLine) throw error;
+      return new PersonSegmenter(await create('CPU'));
+    }
   }
 
   /** 모드를 바꾼다. 모델은 그래프를 다시 만들어야 해서 비동기다. 실패하면 거부된다. */

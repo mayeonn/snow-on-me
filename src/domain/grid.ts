@@ -7,6 +7,11 @@ export interface Grid {
 /** 0 이상 1 미만의 난수를 돌려준다. 테스트에서는 정해진 값을 넣는다. */
 export type Random = () => number;
 
+/** 두 격자의 칸 수가 같은지 */
+export function sameGrid(a: Grid, b: Grid): boolean {
+  return a.cols === b.cols && a.rows === b.rows;
+}
+
 export function cellCount(grid: Grid): number {
   return grid.cols * grid.rows;
 }

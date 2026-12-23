@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isGone } from './flake';
+import { cellAt } from './grid';
 import { sequence } from '../test/random';
 import { SnowWorld } from './world';
 
@@ -23,6 +24,35 @@ describe('SnowWorld', () => {
     world.sense(everywhere);
     world.step(0.1);
     expect([...world.depth].some((d) => d > 0)).toBe(true);
+  });
+
+  it('눈송이는 사람 칸에 들어설 때 한 번만 붙기를 시도한다. 그 칸에 머무는 동안은 다시 시도하지 않는다', () => {
+    // 칸마다 첫 시도는 실패하고, 같은 칸에서 다시 시도하면 성공하는 난수. 다시 시도하면 눈이 쌓인다.
+    const tried = new Set<number>();
+    const watch: { flake: { readonly x: number; readonly y: number } | undefined } = {
+      flake: undefined,
+    };
+    const random = (): number => {
+      const { flake } = watch;
+      if (flake === undefined) return 0.5;
+      const cell = cellAt(grid, flake.x, flake.y);
+      if (tried.has(cell)) return 0;
+      tried.add(cell);
+      return 0.99;
+    };
+    const world = new SnowWorld(grid, random, { ...quiet, density: 1 / 540, stickiness: 0.5 });
+    world.sense(everywhere);
+    world.step(0);
+    watch.flake = world.flakes[0];
+    const ticks = 20;
+    const visited = new Set<number>();
+    for (let i = 0; i < ticks; i++) {
+      world.step(0.01);
+      if (watch.flake !== undefined) visited.add(cellAt(grid, watch.flake.x, watch.flake.y));
+    }
+    // 머문 틱이 있어야 이 테스트가 의미가 있다.
+    expect(visited.size).toBeLessThan(ticks);
+    expect([...world.depth].every((d) => d === 0)).toBe(true);
   });
 
   it('달라붙는 정도가 0 이면 쌓이지 않는다', () => {

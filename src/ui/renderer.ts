@@ -1,7 +1,8 @@
 import type { SnowWorld } from '../domain/world';
 import type { Stage } from './stage';
 
-const SNOW = '255, 255, 255';
+/** 눈은 모두 흰색이고, 진하기는 globalAlpha 로 준다. 칸마다 색 문자열을 만들지 않기 위해서다. */
+const SNOW = '#fff';
 /** 눈송이의 가장 작은 크기와, 크기 차이의 폭(CSS px) */
 const FLAKE_MIN = 1;
 const FLAKE_RANGE = 1.8;
@@ -28,22 +29,40 @@ export function drawScene(
   context.restore();
 }
 
-/** 쌓인 눈. 녹는 중인 칸은 남은 양만큼 옅게 그린다. */
+/**
+ * 쌓인 눈. 대부분인 가득 찬 칸은 경로 하나로 모아 한 번에 칠하고,
+ * 녹는 중인 칸만 남은 양만큼 옅게 따로 칠한다.
+ */
 function drawPack(context: CanvasRenderingContext2D, world: SnowWorld, stage: Stage): void {
   const { cols } = world.grid;
   const { cell } = stage;
+  context.fillStyle = SNOW;
+  const at = (index: number): [number, number] => [
+    (index % cols) * cell,
+    Math.floor(index / cols) * cell,
+  ];
+  context.beginPath();
   world.depth.forEach((depth, index) => {
     if (depth <= 0) return;
-    context.fillStyle = `rgba(${SNOW}, ${String(depth)})`;
-    context.fillRect((index % cols) * cell, Math.floor(index / cols) * cell, cell, cell);
+    const [x, y] = at(index);
+    if (depth >= 1) {
+      context.rect(x, y, cell, cell);
+      return;
+    }
+    context.globalAlpha = depth;
+    context.fillRect(x, y, cell, cell);
   });
+  context.globalAlpha = 1;
+  context.fill();
 }
 
 function drawChunks(context: CanvasRenderingContext2D, world: SnowWorld, cell: number): void {
+  context.fillStyle = SNOW;
   for (const chunk of world.chunks) {
-    context.fillStyle = `rgba(${SNOW}, ${String(chunk.amount)})`;
+    context.globalAlpha = chunk.amount;
     context.fillRect(chunk.x * cell, chunk.y * cell, cell, cell);
   }
+  context.globalAlpha = 1;
 }
 
 function drawFlakes(
@@ -52,9 +71,11 @@ function drawFlakes(
   cell: number,
   opacity: number,
 ): void {
-  context.fillStyle = `rgba(${SNOW}, ${String(opacity)})`;
+  context.fillStyle = SNOW;
+  context.globalAlpha = opacity;
   for (const flake of world.flakes) {
     const size = FLAKE_MIN + flake.size * FLAKE_RANGE;
     context.fillRect(flake.x * cell, flake.y * cell, size, size);
   }
+  context.globalAlpha = 1;
 }

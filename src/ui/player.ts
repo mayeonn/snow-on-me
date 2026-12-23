@@ -14,14 +14,12 @@ export class Player {
     private readonly canvas: HTMLCanvasElement,
     private readonly models: ModelLoader,
   ) {
-    scene.onRegrid = () => {
-      this.refresh();
+    // 격자나 모델이 바뀌면 새 프레임이 오지 않는 입력도 다시 인식되게 한다.
+    const refresh = (): void => {
+      this.current?.refresh();
     };
-  }
-
-  /** 격자나 모델이 바뀌었다. 새 프레임이 오지 않는 입력도 다시 인식되게 한다. */
-  refresh(): void {
-    this.current?.refresh();
+    scene.addEventListener('regrid', refresh);
+    models.addEventListener('ready', refresh);
   }
 
   play(source: Source): void {

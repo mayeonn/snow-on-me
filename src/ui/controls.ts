@@ -78,24 +78,41 @@ function text(tag: 'span' | 'small' | 'output', content: string): HTMLElement {
   return element;
 }
 
-function createSlider(slider: Slider, scene: Scene): HTMLLabelElement {
+/**
+ * 슬라이더 하나. 보조 기술에는 이름과 한국어 설명을 이름으로, 화면에 보이는 값("20%")을 값으로 읽힌다.
+ * 화면의 값 표시는 이름에 섞이지 않게 뺀다.
+ */
+function createSlider(slider: Slider, scene: Scene, index: number): HTMLLabelElement {
   const input = document.createElement('input');
   input.type = 'range';
   input.min = String(slider.min);
   input.max = String(slider.max);
   input.step = String(slider.step);
   input.valueAsNumber = slider.get(scene);
-  const value = text('output', slider.format(input.valueAsNumber));
+  const name = text('span', slider.name);
+  name.lang = 'en';
+  name.id = `slider-${String(index)}-name`;
+  const hint = text('small', slider.hint);
+  hint.id = `slider-${String(index)}-hint`;
+  input.setAttribute('aria-labelledby', `${name.id} ${hint.id}`);
+  const value = text('output', '');
+  value.ariaHidden = 'true';
+  const show = (): void => {
+    const formatted = slider.format(input.valueAsNumber);
+    value.textContent = formatted;
+    input.ariaValueText = formatted;
+  };
+  show();
   input.addEventListener('input', () => {
     slider.set(scene, input.valueAsNumber);
-    value.textContent = slider.format(input.valueAsNumber);
+    show();
   });
   const label = document.createElement('label');
-  label.append(text('span', slider.name), value, text('small', slider.hint), input);
+  label.append(name, value, hint, input);
   return label;
 }
 
 /** container 안에 장면을 조절하는 슬라이더들을 만든다. */
 export function renderControls(container: HTMLElement, scene: Scene): void {
-  container.replaceChildren(...SLIDERS.map((slider) => createSlider(slider, scene)));
+  container.replaceChildren(...SLIDERS.map((slider, index) => createSlider(slider, scene, index)));
 }

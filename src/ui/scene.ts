@@ -1,28 +1,29 @@
 import { SnowWorld, type SnowSettings } from '../domain/world';
 import { DEFAULT_FLAKE_OPACITY, drawScene } from './renderer';
-import type { Grid } from '../domain/grid';
+import { sameGrid, type Grid } from '../domain/grid';
 import type { Source } from './source';
 import { DEFAULT_CELL, fitStage, type Stage } from './stage';
 
 /**
  * 입력 영상 위의 눈.
  * 크기의 기준은 캔버스가 화면에 보이는 크기 하나다. 그 크기가 바뀌면 resize 로 다시 맞춘다.
+ * 격자가 새로 만들어지면 'regrid' 이벤트를 보낸다.
  */
-export class Scene {
+export class Scene extends EventTarget {
   private stage: Stage = fitStage(1, 1, DEFAULT_CELL);
   private world = new SnowWorld(this.stage.grid);
   private pixelRatio = 1;
   /** 그릴 입력. 처음 입력이 정해지기 전에는 없다. */
   private source: Source | null = null;
-  /** 격자가 새로 만들어지면 부른다. 새 격자로 사람을 다시 찾아야 하기 때문이다. */
-  onRegrid: () => void = () => undefined;
   /** 눈송이 진하기(0~1). 그리기에만 쓰는 값이라 눈 설정과 따로 둔다. */
   flakeOpacity = DEFAULT_FLAKE_OPACITY;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly context: CanvasRenderingContext2D,
-  ) {}
+  ) {
+    super();
+  }
 
   /** 입력을 바꾼다. 다른 장면이 되므로 쌓인 눈은 지운다. */
   use(source: Source): void {
@@ -82,8 +83,9 @@ export class Scene {
   private layout(next: Stage): void {
     const { grid } = this.stage;
     this.stage = next;
-    if (next.grid.cols === grid.cols && next.grid.rows === grid.rows) return;
+    if (sameGrid(next.grid, grid)) return;
     this.world = new SnowWorld(next.grid, Math.random, this.world.settings);
-    this.onRegrid();
+    // 새 격자로 사람을 다시 찾아야 한다.
+    this.dispatchEvent(new Event('regrid'));
   }
 }

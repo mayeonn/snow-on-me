@@ -8,13 +8,16 @@
   <body>
     <main class="page">
       <header>
-        <h1>Snow on Me</h1>
+        <h1 lang="en">Snow on Me</h1>
         <button type="button" class="round" popovertarget="help" aria-label="도움말">?</button>
       </header>
 
-      <canvas id="stage" aria-label="눈이 쌓이는 카메라 화면"></canvas>
+      <canvas id="stage" role="img" aria-label="사람 위로 눈이 쌓이는 화면"></canvas>
       <p id="toast" class="toast" role="status"></p>
-      <p id="status" role="status">%ASKING_TEXT%</p>
+      <div id="status">
+        <p id="status-text" role="status">%ASKING_TEXT%</p>
+        <button type="button" id="retry" hidden>다시 시도</button>
+      </div>
 
       <section id="controls" class="controls" hidden>
         <div class="toolbar">
@@ -29,7 +32,7 @@
               />
             </svg>
             <span class="label">
-              <strong>Shake off</strong>
+              <strong lang="en">Shake off</strong>
               <small>눈 털기</small>
             </span>
           </button>
@@ -45,7 +48,7 @@
               />
             </svg>
             <span class="label">
-              <strong>Open</strong>
+              <strong lang="en">Open</strong>
               <small>영상·사진 열기</small>
             </span>
           </label>
@@ -69,7 +72,7 @@
               />
             </svg>
             <span class="label">
-              <strong>Camera</strong>
+              <strong lang="en">Camera</strong>
               <small>카메라로 돌아가기</small>
             </span>
           </button>

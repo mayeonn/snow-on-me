@@ -1,6 +1,7 @@
 import { openCamera } from './camera';
 import { DemoSource } from './demo-source';
 import { openFile } from './media';
+import { RequestOrder } from './order';
 import type { Player } from './player';
 import type { Source } from './source';
 import type { InputState, StatusBoard } from './status';
@@ -17,13 +18,7 @@ export interface InputElements {
 
 /** 어떤 입력을 쓸지 정한다. 카메라가 기본이고, 못 쓰면 예시 실루엣, 사용자가 고르면 파일이다. */
 export class Inputs {
-  /**
-   * 입력 요청에 매기는 순번과, 지금 화면에 보이는 입력의 순번.
-   * 여는 데 오래 걸린 입력은 그 뒤에 요청해 먼저 보인 입력을 덮지 않는다.
-   * 열지 못한 요청은 아무것도 보이지 않으므로, 앞서 기다리던 요청을 막지 않는다.
-   */
-  private requested = 0;
-  private shown = 0;
+  private readonly order = new RequestOrder();
 
   constructor(
     private readonly player: Player,
@@ -37,7 +32,7 @@ export class Inputs {
 
   /** 카메라를 켠다. 쓸 수 없으면 그 이유와 함께 예시 실루엣을 보여 준다. */
   async useCamera(): Promise<void> {
-    const request = ++this.requested;
+    const request = this.order.next();
     this.board.setInput({ kind: 'asking' });
     const result = await openCamera();
     if (typeof result === 'string') {
@@ -54,7 +49,7 @@ export class Inputs {
     // 같은 파일을 다시 골라도 change 가 일어나도록 비운다.
     file.value = '';
     if (chosen === undefined) return;
-    const request = ++this.requested;
+    const request = this.order.next();
     const source = await openFile(chosen);
     if (source === null) {
       this.toast.show(UNREADABLE_TEXT, UNREADABLE_MS);
@@ -65,11 +60,10 @@ export class Inputs {
 
   /** 지금 보이는 입력보다 나중에 요청한 입력만 보여 준다. 아니면 이 입력은 정리한다. */
   private show(request: number, source: Source, input: InputState): void {
-    if (request < this.shown) {
+    if (!this.order.claim(request)) {
       source.stop();
       return;
     }
-    this.shown = request;
     this.player.play(source);
     this.board.setInput(input);
     this.elements.cameraButton.hidden = input.kind === 'camera';

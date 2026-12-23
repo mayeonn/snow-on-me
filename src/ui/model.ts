@@ -7,27 +7,26 @@ import type { StatusBoard } from './status';
  */
 const SLOW_AFTER_MS = 15_000;
 
-/** 사람 인식 모델을 한 번만 불러오고, 지금 입력에 맞는 모드로 맞춘다. 상태는 상태 문구에 알린다. */
-export class ModelLoader {
+/**
+ * 사람 인식 모델을 한 번만 불러오고, 지금 입력에 맞는 모드로 맞춘다. 상태는 상태 문구에 알린다.
+ * 다시 인식할 수 있게 되면(모델 준비, 모드 전환 끝) 'ready' 이벤트를 보낸다.
+ */
+export class ModelLoader extends EventTarget {
   current: PersonSegmenter | null = null;
-  /** 모델이 준비되거나 모드가 바뀌어 다시 인식할 수 있게 되면 부른다. */
-  onReady: () => void = () => undefined;
   private mode: SegmenterMode = 'VIDEO';
   private loading = false;
 
   constructor(private readonly board: StatusBoard) {
+    super();
+    // 연결이 돌아오면 받기만 다시 한다. 모드 바꾸기는 기기 안의 일이라 연결과 관계없다.
     window.addEventListener('online', () => {
       void this.load();
     });
   }
 
-  /** 모델을 불러온다. 이미 있으면 지금 모드로 다시 맞춰 본다. */
+  /** 모델을 처음 불러온다. 받은 뒤 지금 입력의 모드로 맞춘다. */
   async load(): Promise<void> {
-    if (this.current !== null) {
-      this.use(this.mode);
-      return;
-    }
-    if (this.loading) return;
+    if (this.loading || this.current !== null) return;
     this.loading = true;
     this.board.setModel({ kind: 'loading' });
     const slow = setTimeout(() => {
@@ -35,7 +34,7 @@ export class ModelLoader {
     }, SLOW_AFTER_MS);
     try {
       this.current = await PersonSegmenter.load();
-      this.use(this.mode);
+      this.switchTo(this.mode);
     } catch {
       this.board.setModel({ kind: 'failed', offline: !navigator.onLine });
     } finally {
@@ -44,18 +43,30 @@ export class ModelLoader {
     }
   }
 
-  /** 지금 입력이 쓰는 모드로 맞춘다. 모델이 아직 없으면 불러온 뒤에 맞춘다. */
+  /** 실패한 일을 다시 한다. 모델이 없으면 받기를, 있으면 모드 맞추기를. */
+  retry(): void {
+    if (this.current === null) void this.load();
+    else this.switchTo(this.mode);
+  }
+
+  /** 지금 입력이 쓰는 모드로 맞춘다. 모델이 아직 없으면 받은 뒤에 맞춘다. */
   use(mode: SegmenterMode): void {
     this.mode = mode;
-    const segmenter = this.current;
-    if (segmenter === null) return;
-    segmenter.use(mode).then(
+    if (this.current !== null) this.switchTo(mode);
+  }
+
+  private switchTo(mode: SegmenterMode): void {
+    if (this.current === null) return;
+    this.board.setModel({ kind: 'switching' });
+    this.current.use(mode).then(
       () => {
+        // 그사이 다른 모드를 요청했으면 그 전환이 끝났을 때 알린다.
+        if (mode !== this.mode) return;
         this.board.setModel({ kind: 'ready' });
-        this.onReady();
+        this.dispatchEvent(new Event('ready'));
       },
       () => {
-        this.board.setModel({ kind: 'failed', offline: !navigator.onLine });
+        if (mode === this.mode) this.board.setModel({ kind: 'switch-failed' });
       },
     );
   }

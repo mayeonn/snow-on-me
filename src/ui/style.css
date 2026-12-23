@@ -72,7 +72,6 @@ h1 {
   background: rgb(0 0 0 / 60%);
   color: var(--paper);
   font-size: 14px;
-  backdrop-filter: blur(8px);
   opacity: 0;
   transform: translateY(4px);
   transition:
@@ -87,13 +86,16 @@ h1 {
 }
 
 #status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
   min-height: 1.5em;
-  margin: 0;
   font-size: 14px;
 }
 
-#status:empty {
-  display: none;
+#status-text {
+  margin: 0;
 }
 
 .controls {

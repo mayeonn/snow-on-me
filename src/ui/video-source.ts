@@ -8,6 +8,8 @@ export function offscreenVideo(): HTMLVideoElement {
   video.className = 'offscreen';
   video.muted = true;
   video.playsInline = true;
+  // 화면에는 캔버스로 그리므로, 보조 기술이 이 영상을 따로 읽지 않게 한다.
+  video.ariaHidden = 'true';
   document.body.append(video);
   return video;
 }

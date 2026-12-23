@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, cellCount, neighbor } from './grid';
+import { cellAt, cellCount, neighbor, sameGrid } from './grid';
 
 const grid = { cols: 4, rows: 3 };
 
 describe('grid', () => {
+  it('칸 수가 같은 격자인지 본다. 화면 배율만 바뀌면 같은 격자라 눈을 지우지 않는다', () => {
+    expect(sameGrid(grid, { cols: 4, rows: 3 })).toBe(true);
+    expect(sameGrid(grid, { cols: 4, rows: 4 })).toBe(false);
+    expect(sameGrid(grid, { cols: 5, rows: 3 })).toBe(false);
+  });
+
   it('칸 수를 센다', () => {
     expect(cellCount(grid)).toBe(12);
   });

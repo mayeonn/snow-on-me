@@ -58,6 +58,8 @@ export class Snowpack {
 
   /** 쌓인 눈을 amount 만큼 줄인다. */
   melt(amount: number): void {
+    // 녹기를 끈 기본 설정에서는 매 tick 모든 칸을 돌 필요가 없다.
+    if (amount <= 0) return;
     this.depth.forEach((depth, index) => {
       this.depth[index] = Math.max(0, depth - amount);
     });

@@ -102,7 +102,10 @@ export class DemoSource implements Source {
   readonly height = HEIGHT;
   private readonly picture = canvasOf(WIDTH, HEIGHT);
   private readonly mask = canvasOf(WIDTH, HEIGHT);
+  /** 사람 모양을 격자 크기로 줄여 읽는 캔버스와 그 결과. 격자가 바뀔 때만 다시 잡는다. */
   private readonly cells = canvasOf(1, 1);
+  private readonly cellsContext = context2d(this.cells, true);
+  private confidence = new Float32Array(1);
   private frameRequest = 0;
 
   get image(): CanvasImageSource {
@@ -125,15 +128,21 @@ export class DemoSource implements Source {
 
   /** 사람 모양 그림을 격자 크기로 줄여, 칸마다 덮인 정도를 신뢰도로 쓴다. */
   presence(grid: Grid): Float32Array {
-    this.cells.width = grid.cols;
-    this.cells.height = grid.rows;
-    const context = context2d(this.cells, true);
-    context.drawImage(this.mask, 0, 0, grid.cols, grid.rows);
-    const { data } = context.getImageData(0, 0, grid.cols, grid.rows);
-    return Float32Array.from({ length: grid.cols * grid.rows }, (_, i) => {
-      const alpha = data[i * CHANNELS + ALPHA] ?? 0;
-      return alpha / OPAQUE;
+    const { cols, rows } = grid;
+    // 캔버스 크기를 넣으면 같은 값이어도 내용과 상태가 초기화되므로, 바뀔 때만 넣는다.
+    if (this.cells.width !== cols || this.cells.height !== rows) {
+      this.cells.width = cols;
+      this.cells.height = rows;
+      this.confidence = new Float32Array(cols * rows);
+    }
+    const context = this.cellsContext;
+    context.clearRect(0, 0, cols, rows);
+    context.drawImage(this.mask, 0, 0, cols, rows);
+    const { data } = context.getImageData(0, 0, cols, rows);
+    this.confidence.forEach((_, i) => {
+      this.confidence[i] = (data[i * CHANNELS + ALPHA] ?? 0) / OPAQUE;
     });
+    return this.confidence;
   }
 
   stop(): void {
