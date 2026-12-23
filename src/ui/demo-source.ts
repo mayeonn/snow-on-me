@@ -106,15 +106,16 @@ export class DemoSource implements Source {
   private readonly cells = canvasOf(1, 1);
   private readonly cellsContext = context2d(this.cells, true);
   private confidence = new Float32Array(1);
-  private frameRequest = 0;
+  private onFrame: () => void = () => undefined;
 
   start(handlers: SourceHandlers): void {
-    const next = (now: number): void => {
-      this.render(now / MS_PER_SECOND);
-      handlers.onFrame();
-      this.frameRequest = requestAnimationFrame(next);
-    };
-    this.frameRequest = requestAnimationFrame(next);
+    this.onFrame = handlers.onFrame;
+  }
+
+  /** 화면을 그릴 때마다 사람 모양을 움직여 새 그림으로 알린다. 화면 그리기와 같은 시계를 쓴다. */
+  advance(now: number): void {
+    this.render(now / MS_PER_SECOND);
+    this.onFrame();
   }
 
   /** 다음 프레임이 곧 오므로 따로 할 일이 없다. */
@@ -142,7 +143,7 @@ export class DemoSource implements Source {
   }
 
   stop(): void {
-    cancelAnimationFrame(this.frameRequest);
+    this.onFrame = () => undefined;
   }
 
   private render(time: number): void {

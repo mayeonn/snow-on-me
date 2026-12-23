@@ -47,8 +47,8 @@ find(document, 'controls', HTMLElement).hidden = false;
 find(document, 'shake', HTMLButtonElement).addEventListener('click', () => {
   scene.shake();
 });
-animate((dt) => {
-  player.draw(dt);
+animate((dt, now) => {
+  player.draw(dt, now);
 });
 
 const recordButton = find(document, 'record', HTMLButtonElement);

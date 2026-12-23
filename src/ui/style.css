@@ -217,7 +217,7 @@ h1 {
   }
 }
 
-/* 녹화한 영상을 띄우는 모달 창. 아래에 저장과 닫기를 둔다. */
+/* 녹화한 영상을 띄우는 모달 창. 아래에 저장과 닫기를 두고, 영상은 버튼 줄을 뺀 나머지 높이에 맞춘다. */
 .capture-sheet {
   width: min(92vw, 960px);
   max-height: 92dvh;
@@ -230,7 +230,12 @@ h1 {
 
 .capture-sheet[open] {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 12px;
+}
+
+.capture-preview {
+  min-height: 0;
 }
 
 .capture-sheet::backdrop {
@@ -240,7 +245,7 @@ h1 {
 .capture-preview video {
   display: block;
   width: 100%;
-  max-height: calc(92dvh - 100px);
+  height: 100%;
   object-fit: contain;
 }
 

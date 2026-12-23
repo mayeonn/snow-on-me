@@ -4,9 +4,12 @@ import { followScreen } from './orientation';
 /** 전면(user)과 후면(environment) 카메라 */
 export type Facing = 'user' | 'environment';
 
-/** 요청하는 카메라 해상도. 기기가 지원하는 가장 가까운 값으로 열린다. */
-const IDEAL_WIDTH = 1280;
-const IDEAL_HEIGHT = 720;
+/**
+ * 요청하는 카메라 해상도. 폰 카메라의 기본 녹화(1080p)와 같고, 기기가 지원하는 가장 가까운 값으로 열린다.
+ * 세로 화면에서도 가로 숫자로 요청한다. iOS Safari는 가로 숫자로 요청해야 세로 화면에서 영상을 세로로 돌려준다.
+ */
+const IDEAL_WIDTH = 1920;
+const IDEAL_HEIGHT = 1080;
 
 /**
  * 카메라를 쓸 수 없는 이유. unplayable 은 카메라는 열었지만 영상을 재생하지 못한 것이다.

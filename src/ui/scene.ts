@@ -1,18 +1,24 @@
 import { SnowWorld, type SnowSettings } from '../domain/world';
 import { DEFAULT_FLAKE_OPACITY, drawScene } from './renderer';
 import { sameGrid, type Grid } from '../domain/grid';
+import { recordingSize } from './recording';
 import type { Source } from './source';
-import { DEFAULT_CELL, fitStage, type Stage } from './stage';
+import { DEFAULT_CELL, fitStage, type PixelSize, type Stage } from './stage';
 
 /**
  * 입력 영상 위의 눈.
- * 크기의 기준은 캔버스가 화면에 보이는 크기 하나다. 그 크기가 바뀌면 resize 로 다시 맞춘다.
- * 격자가 새로 만들어지면 'regrid', 캔버스의 픽셀 크기를 바꾸기 직전에 'resizing' 이벤트를 보낸다.
+ * 눈과 격자의 기준은 캔버스가 화면에 보이는 크기 하나다. 그 크기가 바뀌면 resize 로 다시 맞춘다.
+ * 캔버스의 픽셀 수는 늘 녹화할 크기(recordingSize)다. 녹화를 시작하고 멈출 때 크기를 바꾸지 않으므로,
+ * 그림이 지워지지 않고 녹화 첫 장부터 같은 크기다. 픽셀 수는 보이는 크기, 화면 배율, 입력의 화소 크기가 바뀔 때만 바뀐다.
+ * 격자가 새로 만들어지면 'regrid', 보이는 크기나 화면 배율이나 캔버스의 픽셀 수가 바뀌면 캔버스를 바꾸기 직전에 'resizing',
+ * 캔버스의 픽셀 수를 바꿔 그림이 지워진 직후에 'resized' 이벤트를 보낸다.
  */
 export class Scene extends EventTarget {
   private stage: Stage = fitStage(1, 1, DEFAULT_CELL);
   private world = new SnowWorld(this.stage.grid);
   private pixelRatio = 1;
+  /** 지금 입력의 화소 크기. 입력이 아직 크기를 모르면 0이다. */
+  private input: PixelSize = { width: 0, height: 0 };
   /** 눈송이 진하기(0~1). 그리기에만 쓰는 값이라 눈 설정과 따로 둔다. */
   flakeOpacity = DEFAULT_FLAKE_OPACITY;
 
@@ -41,23 +47,30 @@ export class Scene extends EventTarget {
     return this.stage.cell;
   }
 
-  /** 캔버스가 화면에 보이는 크기(CSS px)와 화면 배율에 맞춘다. 선명하게 그리려고 실제 픽셀 수로 잡는다. */
+  /** 캔버스가 화면에 보이는 크기(CSS px)와 화면 배율에 맞춘다. */
   resize(width: number, height: number, pixelRatio: number): void {
-    const { canvas } = this;
-    const pixelWidth = Math.round(width * pixelRatio);
-    const pixelHeight = Math.round(height * pixelRatio);
-    if (pixelWidth !== canvas.width || pixelHeight !== canvas.height) {
-      this.dispatchEvent(new Event('resizing'));
-    }
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
+    const { stage } = this;
+    const reshaped =
+      width !== stage.width || height !== stage.height || pixelRatio !== this.pixelRatio;
     this.pixelRatio = pixelRatio;
-    this.layout(fitStage(width, height, this.stage.cell));
+    this.layout(fitStage(width, height, stage.cell));
+    this.fitCanvas(reshaped);
+  }
+
+  /** 지금 입력의 화소 크기에 맞춘다. 입력이 바뀌거나 입력의 크기가 바뀌면 부른다. */
+  setInput({ width, height }: PixelSize): void {
+    this.input = { width, height };
+    this.fitCanvas(false);
   }
 
   /** 블록 크기(CSS px)를 바꾼다. */
   setCell(cell: number): void {
     this.layout(fitStage(this.stage.width, this.stage.height, cell));
+  }
+
+  /** 보이는 크기가 0이다(창이 아주 낮을 때). 그동안은 그릴 곳도, 사람을 찾을 격자도 없다. */
+  get empty(): boolean {
+    return this.stage.width === 0 || this.stage.height === 0;
   }
 
   shake(): void {
@@ -69,17 +82,38 @@ export class Scene extends EventTarget {
     this.world.sense(confidence);
   }
 
-  /** dt 초만큼 눈을 움직이고 source 위에 그린다. 입력이 없으면 그리지 않는다. */
+  /** dt 초만큼 눈을 움직이고 source 위에 그린다. 입력이 없거나 보이는 크기가 0이면 그리지 않는다. */
   draw(dt: number, source: Source | null): void {
-    if (source === null) return;
+    const { canvas, stage } = this;
+    if (source === null || this.empty) return;
     this.world.step(dt);
-    const ratio = this.pixelRatio;
-    this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // 보이는 크기(CSS px)로 그린 것을 캔버스의 픽셀 수에 맞춰 늘린다.
+    this.context.setTransform(canvas.width / stage.width, 0, 0, canvas.height / stage.height, 0, 0);
     drawScene(this.context, source.frame, this.world, {
       stage: this.stage,
       mirrored: source.mirrored,
       flakeOpacity: this.flakeOpacity,
     });
+  }
+
+  /**
+   * 캔버스의 픽셀 수를 녹화할 크기로 맞춘다. 크기를 넣으면 캔버스가 지워지므로, 바뀔 때만 넣는다.
+   * 보이는 크기나 화면 배율이 바뀌었거나(reshaped) 픽셀 수가 바뀌면 그 전에 'resizing' 을 보낸다.
+   */
+  private fitCanvas(reshaped: boolean): void {
+    const { canvas, stage, pixelRatio } = this;
+    const screen = {
+      width: Math.round(stage.width * pixelRatio),
+      height: Math.round(stage.height * pixelRatio),
+    };
+    const { width, height } = recordingSize(this.input, screen);
+    const resized = width !== canvas.width || height !== canvas.height;
+    if (!reshaped && !resized) return;
+    this.dispatchEvent(new Event('resizing'));
+    if (!resized) return;
+    canvas.width = width;
+    canvas.height = height;
+    this.dispatchEvent(new Event('resized'));
   }
 
   /** 격자 크기가 바뀔 때만 눈을 새로 시작한다. 설정은 이어받는다. */

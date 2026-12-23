@@ -1,7 +1,10 @@
 import { shareOr } from './share';
 
-/** 내려받기를 시작한 뒤 파일 주소를 해제하기까지 기다리는 시간(ms) */
-const REVOKE_AFTER_MS = 10_000;
+/** 띄운 녹화. 내려받기는 이 주소를 다시 쓰고, 창을 닫을 때 해제한다. */
+interface Shown {
+  readonly file: File;
+  readonly url: string;
+}
 
 export interface CaptureSheetElements {
   readonly dialog: HTMLDialogElement;
@@ -18,15 +21,14 @@ export interface CaptureSheetElements {
  * 영상은 소리 없이 반복 재생하고, 멈출 수 있게 브라우저 기본 재생 도구를 둔다.
  */
 export class CaptureSheet {
-  private file: File | null = null;
-  private url = '';
+  private shown: Shown | null = null;
 
   constructor(private readonly elements: CaptureSheetElements) {
     elements.save.addEventListener('click', () => {
       void this.save();
     });
     elements.download.addEventListener('click', () => {
-      if (this.file !== null) download(this.file);
+      if (this.shown !== null) download(this.shown);
     });
     elements.close.addEventListener('click', () => {
       elements.dialog.close();
@@ -39,31 +41,32 @@ export class CaptureSheet {
 
   /** 파일을 띄운다. 초점은 저장 버튼(autofocus)으로 가고, 닫으면 띄우기 전 자리로 돌아간다. */
   show(file: File): void {
-    this.file = file;
-    this.url = URL.createObjectURL(file);
-    this.elements.preview.replaceChildren(previewOf(this.url));
+    const shown = { file, url: URL.createObjectURL(file) };
+    this.shown = shown;
+    this.elements.preview.replaceChildren(previewOf(shown.url));
     this.elements.dialog.showModal();
   }
 
   private async save(): Promise<void> {
-    const { file } = this;
-    if (file === null) return;
-    // 공유 시트가 없거나 열지 못하면 내려받는다.
-    await shareOr({ files: [file] }, () => {
-      download(file);
+    const { shown } = this;
+    if (shown === null) return;
+    // 공유 시트가 없거나 열지 못하면 내려받는다. 그사이 창을 닫았으면 주소가 해제되었으므로 받지 않는다.
+    await shareOr({ files: [shown.file] }, () => {
+      if (this.shown === shown) download(shown);
     });
   }
 
   private cleanUp(): void {
-    this.file = null;
+    if (this.shown === null) return;
+    const { url } = this.shown;
+    this.shown = null;
     // 영상 디코더를 쓰레기 수집에 맡기지 않고 바로 놓는다. 디코더 수가 적은 기기가 있다.
     for (const video of this.elements.preview.querySelectorAll('video')) {
       video.removeAttribute('src');
       video.load();
     }
     this.elements.preview.replaceChildren();
-    URL.revokeObjectURL(this.url);
-    this.url = '';
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -79,12 +82,10 @@ function previewOf(url: string): HTMLVideoElement {
   return video;
 }
 
-function download(file: File): void {
+/** 창에 띄운 영상의 주소로 내려받는다. 주소는 창을 닫을 때 해제한다. */
+function download({ file, url }: Shown): void {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
+  link.href = url;
   link.download = file.name;
   link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(link.href);
-  }, REVOKE_AFTER_MS);
 }

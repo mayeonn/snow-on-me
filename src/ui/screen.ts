@@ -1,16 +1,23 @@
+import { FramePacer } from './pacer';
+import { FRAME_RATE } from './frame-rate';
 import type { Scene } from './scene';
 
 /** 한 프레임에 흘려보낼 시간의 상한(초). 다른 탭에 다녀온 사이의 시간은 건너뛴다. */
 const MAX_FRAME_SECONDS = 0.25;
 const MS_PER_SECOND = 1000;
 
-/** 화면을 그릴 때마다 frame(dt)를 부른다. */
-export function animate(frame: (dt: number) => void): void {
-  let last = performance.now();
+/**
+ * 화면이 갱신될 때, 초당 FRAME_RATE 번까지 frame(dt, now)를 부른다. dt 는 앞 그리기에서 지난 초다.
+ * 카메라와 녹화가 초당 FRAME_RATE 장이라 더 자주 그려도 영상에 담기지 않으므로, 주사율이 높은 화면(120Hz)에서 그리기를 줄여 발열을 줄인다.
+ */
+export function animate(frame: (dt: number, now: number) => void): void {
+  let drawn = performance.now();
+  const pacer = new FramePacer(drawn, FRAME_RATE);
   const tick = (now: number): void => {
-    frame(Math.min((now - last) / MS_PER_SECOND, MAX_FRAME_SECONDS));
-    last = now;
     requestAnimationFrame(tick);
+    if (!pacer.tick(now)) return;
+    frame(Math.min((now - drawn) / MS_PER_SECOND, MAX_FRAME_SECONDS), now);
+    drawn = now;
   };
   requestAnimationFrame(tick);
 }

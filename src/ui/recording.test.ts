@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseType, captureName, videoTypes } from './recording';
+import { baseType, bitrate, captureName, recordingSize, videoTypes } from './recording';
 
 describe('녹화 형식', () => {
   it('MP4를 먼저, WebM을 나중에 둔다', () => {
@@ -17,6 +17,42 @@ describe('녹화 형식', () => {
       'video/webm',
     ]);
     expect(videoTypes(() => false)).toEqual([]);
+  });
+});
+
+describe('녹화 크기', () => {
+  const phone = { width: 1053, height: 1872 };
+
+  it('폰 카메라의 1080p 세로 영상은 그대로 찍는다', () => {
+    expect(recordingSize({ width: 1080, height: 1920 }, phone)).toEqual({
+      width: 1080,
+      height: 1920,
+    });
+  });
+
+  it('입력이 화면보다 작으면 화면 크기로 찍는다', () => {
+    expect(recordingSize({ width: 405, height: 720 }, phone)).toEqual({
+      width: 1054,
+      height: 1872,
+    });
+  });
+
+  it('긴 변이 1920px을 넘으면 비율대로 줄인다', () => {
+    expect(recordingSize({ width: 4032, height: 3024 }, phone)).toEqual({
+      width: 1920,
+      height: 1440,
+    });
+  });
+
+  it('입력과 화면이 모두 작으면 키우지 않고, 크기만 가까운 짝수로 맞춘다', () => {
+    expect(recordingSize({ width: 405, height: 720 }, { width: 351, height: 624 })).toEqual({
+      width: 406,
+      height: 720,
+    });
+  });
+
+  it('화질은 화소 수에 비례한다', () => {
+    expect(bitrate({ width: 1080, height: 1920 })).toBe(4 * bitrate({ width: 540, height: 960 }));
   });
 });
 

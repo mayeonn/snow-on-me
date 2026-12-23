@@ -29,7 +29,7 @@ export interface RecordParts {
 
 /**
  * 녹화 버튼이 지켜보는 것. 새 입력이 올라오거나(inputs 'replaced'), 찍을 것이 없어지거나(inputs 'shown'),
- * 캔버스 크기가 바뀌기 직전(scene 'resizing') 녹화를 멈춘다.
+ * 보이는 크기나 캔버스의 픽셀 수가 바뀌어 캔버스를 다시 그리기 전(scene 'resizing') 녹화를 멈춘다.
  */
 export interface RecordWatch {
   readonly inputs: Inputs;

@@ -20,6 +20,8 @@ export interface Source {
   readonly mode: SegmenterMode | null;
   /** 새 프레임이 생길 때와 크기가 바뀔 때 알린다. */
   start(handlers: SourceHandlers): void;
+  /** 화면을 그리기 직전에 부른다. 스스로 움직이는 입력(예시 실루엣)은 여기서 now(ms) 시각의 그림을 만든다. */
+  advance(now: number): void;
   /** 격자나 모델이 바뀌었다. 저절로 새 프레임이 오지 않는 입력은 지금 그림으로 onFrame 을 다시 알린다. */
   refresh(): void;
   /** 지금 그림의 칸마다 사람일 신뢰도(0~1). 알 수 없으면 null. 돌려준 배열은 다음 호출에서 덮어쓸 수 있다. */

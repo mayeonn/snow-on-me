@@ -27,6 +27,11 @@ export class ImageSource implements Source {
     this.onFrame();
   }
 
+  /** 그림은 사진이 정하므로 할 일이 없다. */
+  advance(): void {
+    return;
+  }
+
   refresh(): void {
     this.onFrame();
   }

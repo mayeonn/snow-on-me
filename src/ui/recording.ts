@@ -1,5 +1,33 @@
-/** 녹화하는 초당 프레임 수 */
-const FRAME_RATE = 30;
+import { FRAME_RATE } from './frame-rate';
+import type { PixelSize } from './stage';
+/**
+ * 녹화 영상의 긴 변 상한(px). 폰 카메라의 기본 녹화(1080p)와 같다.
+ * 큰 사진을 불러와도 녹화기가 감당할 수 있는 크기로 줄인다.
+ */
+const MAX_LONG_SIDE = 1920;
+/**
+ * 화소 하나가 한 프레임에 쓰는 비트 수. 1080p 30fps에서 약 12Mbps로, 폰 카메라 앱의 H.264 녹화와 비슷한 화질이다.
+ * 화질을 해상도에 맞추기 위해 영상 전체 크기가 아니라 화소당 양으로 정한다.
+ */
+const BITS_PER_PIXEL = 0.2;
+
+/**
+ * 녹화할 크기를 정한다. 입력의 화소 크기와 화면에 그리는 픽셀 수 중 큰 쪽을 쓴다.
+ * 입력이 작아도(예시 실루엣, 720p 웹캠) 눈은 화면만큼 선명하게 찍기 위해서다.
+ * 긴 변이 MAX_LONG_SIDE 를 넘으면 비율대로 줄이고, 영상 부호화기가 홀수 크기를 받지 못하는 경우가 있어 짝수로 맞춘다.
+ */
+export function recordingSize(input: PixelSize, screen: PixelSize): PixelSize {
+  const { width, height } =
+    input.width * input.height >= screen.width * screen.height ? input : screen;
+  const scale = Math.min(1, MAX_LONG_SIDE / Math.max(width, height));
+  const even = (value: number): number => Math.max(2, Math.round((value * scale) / 2) * 2);
+  return { width: even(width), height: even(height) };
+}
+
+/** 이 크기로 녹화할 때의 초당 비트 수 */
+export function bitrate({ width, height }: PixelSize): number {
+  return Math.round(width * height * FRAME_RATE * BITS_PER_PIXEL);
+}
 
 /**
  * 녹화 형식의 우선순위. MP4를 먼저 고른다. 갤러리 앱과 공유할 곳 대부분이 그대로 열 수 있기 때문이다.
@@ -51,13 +79,15 @@ export class Recording {
     });
   }
 
-  /** 녹화를 시작한다. 이 브라우저가 녹화하지 못하면 null. */
+  /** 캔버스를 그 픽셀 수의 크기와 화질로 녹화한다. 이 브라우저가 녹화하지 못하면 null. */
   static start(canvas: HTMLCanvasElement): Recording | null {
     if (!('MediaRecorder' in window)) return null;
-    const stream = canvas.captureStream(FRAME_RATE);
+    const videoBitsPerSecond = bitrate({ width: canvas.width, height: canvas.height });
+    // 장수를 정하지 않아, 화면을 그릴 때마다 한 장씩 담는다. 따로 정하면 그리기와 맞지 않는 시계로 담아 장이 빠진다.
+    const stream = canvas.captureStream();
     // 형식을 지원한다고 해도 만들거나 시작하다 실패하는 브라우저가 있어, 실패하면 다음 형식으로 넘어간다.
     for (const type of videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate))) {
-      const recording = Recording.open(stream, type);
+      const recording = Recording.open(stream, { mimeType: type, videoBitsPerSecond });
       if (recording !== null) return recording;
     }
     for (const track of stream.getTracks()) track.stop();
@@ -65,10 +95,10 @@ export class Recording {
   }
 
   /** 이 형식으로 녹화를 시작한다. 브라우저가 거부하면(DOMException) null. 그 밖의 예외는 코드 결함이므로 그대로 던진다. */
-  private static open(stream: MediaStream, type: string): Recording | null {
+  private static open(stream: MediaStream, options: MediaRecorderOptions): Recording | null {
     try {
       // 녹화기의 이벤트를 받을 준비를 마친 뒤에 시작한다.
-      const recording = new Recording(new MediaRecorder(stream, { mimeType: type }), stream);
+      const recording = new Recording(new MediaRecorder(stream, options), stream);
       recording.recorder.start();
       return recording;
     } catch (error) {

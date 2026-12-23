@@ -1,5 +1,11 @@
 import type { Grid } from '../domain/grid';
 
+/** 화소 수(px) */
+export interface PixelSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 /** 블록 한 칸의 기본 크기(CSS px) */
 export const DEFAULT_CELL = 8;
 
