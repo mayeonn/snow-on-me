@@ -1,5 +1,5 @@
 import type { Grid } from '../domain/grid';
-import type { PersonSegmenter, SegmenterMode } from '../vision/segmenter';
+import type { Frame, PersonSegmenter, SegmenterMode } from '../vision/segmenter';
 
 /** 새 프레임과 크기 변화를 알려 받을 곳 */
 export interface SourceHandlers {
@@ -12,11 +12,8 @@ export interface SourceHandlers {
  * 카메라, 불러온 영상과 사진, 예시 실루엣이 모두 이 모양을 따른다.
  */
 export interface Source {
-  /** 화면에 그릴 그림 */
-  readonly image: CanvasImageSource;
-  /** 그림의 크기(px). 카메라는 기기를 돌리면 바뀐다. */
-  readonly width: number;
-  readonly height: number;
+  /** 화면에 그리고 사람을 찾을 그림의 부분. 카메라는 기기를 돌리거나 화면 방향을 바꾸면 바뀐다. */
+  readonly frame: Frame;
   /** 셀카처럼 좌우를 뒤집어 보여 줄지 */
   readonly mirrored: boolean;
   /** 사람을 찾는 모델의 모드. 모델 없이 아는 입력은 null. */

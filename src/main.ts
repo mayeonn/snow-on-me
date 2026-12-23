@@ -1,4 +1,5 @@
 import './ui/style.css';
+import { CameraTools } from './ui/camera-tools';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
 import { Inputs } from './ui/inputs';
@@ -32,7 +33,7 @@ void loader.load();
 
 const scene = new Scene(canvas, context);
 fitToScreen(canvas, scene);
-const player = new Player(scene, canvas, loader);
+const player = new Player(scene, find(document, 'viewer', HTMLElement), loader);
 
 // 카메라 권한을 기다리는 동안에도 파일을 불러오고 조절할 수 있게, 도구를 먼저 보여 준다.
 renderControls(find(document, 'sliders', HTMLElement), scene);
@@ -41,11 +42,20 @@ find(document, 'shake', HTMLButtonElement).addEventListener('click', () => {
   scene.shake();
 });
 animate((dt) => {
-  scene.draw(dt);
+  player.draw(dt);
 });
 
-const inputs = new Inputs(player, board, toast, {
-  file: find(document, 'file', HTMLInputElement),
-  cameraButton: find(document, 'use-camera', HTMLButtonElement),
+const tools = new CameraTools({
+  tools: find(document, 'camera-tools', HTMLElement),
+  flip: find(document, 'flip-camera', HTMLButtonElement),
+  rotate: find(document, 'rotate-frame', HTMLButtonElement),
 });
+const inputs = new Inputs(
+  { player, board, toast, tools },
+  {
+    file: find(document, 'file', HTMLInputElement),
+    cameraButton: find(document, 'use-camera', HTMLButtonElement),
+    flipButton: find(document, 'flip-camera', HTMLButtonElement),
+  },
+);
 void inputs.useCamera();

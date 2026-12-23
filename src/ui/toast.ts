@@ -6,6 +6,11 @@ export class Toast {
 
   constructor(private readonly element: HTMLElement) {}
 
+  /** 안내가 떠 있는지 */
+  get showing(): boolean {
+    return this.element.classList.contains('shown');
+  }
+
   /** text 를 ms 동안 보여 준다. 돌려받은 함수는 이 안내가 아직 떠 있을 때만 닫는다. */
   show(text: string, ms: number): () => void {
     const shown = ++this.shown;

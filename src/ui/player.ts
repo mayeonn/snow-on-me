@@ -4,14 +4,15 @@ import type { Source } from './source';
 
 /**
  * 지금 재생 중인 입력을 하나만 둔다. 바꿀 때 이전 입력을 멈추고, 모델을 새 입력의 모드로 맞추고,
- * 캔버스 비율을 새 입력에 맞춘다. 새 프레임마다 사람을 찾아 눈에 넘긴다.
+ * 캔버스 비율을 새 입력에 맞춘다. 새 프레임마다 사람을 찾아 눈에 넘기고, 그릴 때도 이 입력을 쓴다.
  */
 export class Player {
   private current: Source | null = null;
 
   constructor(
     private readonly scene: Scene,
-    private readonly canvas: HTMLCanvasElement,
+    /** 캔버스와 그 위에 겹친 버튼·안내를 담는 틀. 입력 비율을 여기에 맞춘다. */
+    private readonly viewer: HTMLElement,
     private readonly models: ModelLoader,
   ) {
     // 격자나 모델이 바뀌면 새 프레임이 오지 않는 입력도 다시 인식되게 한다.
@@ -22,10 +23,21 @@ export class Player {
     models.addEventListener('ready', refresh);
   }
 
+  /** 지금 입력을 멈춘다. 다음 입력이 오기 전에 자원을 먼저 놓아야 할 때 쓴다. 그동안은 그리지 않는다. */
+  stop(): void {
+    this.current?.stop();
+    this.current = null;
+  }
+
+  /** dt 초만큼 눈을 움직이고 지금 입력 위에 그린다. */
+  draw(dt: number): void {
+    this.scene.draw(dt, this.current);
+  }
+
   play(source: Source): void {
     this.current?.stop();
     this.current = source;
-    this.scene.use(source);
+    this.scene.restart();
     if (source.mode !== null) this.models.use(source.mode);
     this.matchRatio(source);
     source.start({
@@ -43,8 +55,9 @@ export class Player {
     if (confidence !== null) this.scene.sense(confidence);
   }
 
-  /** 캔버스의 보이는 비율을 입력 비율에 맞춘다. 실제 크기는 CSS가 정한다. */
+  /** 보이는 비율을 입력 비율에 맞춘다. 실제 크기는 CSS가 정한다. */
   private matchRatio(source: Source): void {
-    this.canvas.style.setProperty('--ratio', `${String(source.width)} / ${String(source.height)}`);
+    const { width, height } = source.frame;
+    this.viewer.style.setProperty('--ratio', `${String(width)} / ${String(height)}`);
   }
 }

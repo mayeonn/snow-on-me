@@ -1,5 +1,8 @@
 import { offscreenVideo, VideoSource } from './video-source';
 
+/** 전면(user)과 후면(environment) 카메라 */
+export type Facing = 'user' | 'environment';
+
 /** 요청하는 카메라 해상도. 기기가 지원하는 가장 가까운 값으로 열린다. */
 const IDEAL_WIDTH = 1280;
 const IDEAL_HEIGHT = 720;
@@ -73,23 +76,53 @@ function watch(
   };
 }
 
-/** 연 카메라와, 열었을 때 이미 멈춰 있었는지. 그 뒤로 바뀌면 events 로 알린다. */
+/**
+ * 연 카메라와, 열었을 때 이미 멈춰 있었는지(그 뒤로 바뀌면 events 로 알린다).
+ * facing 은 실제로 열린 쪽이다. 기기가 알려 주지 않으면 요청한 쪽으로 본다.
+ */
 export interface OpenedCamera {
   readonly source: VideoSource;
   readonly paused: boolean;
+  readonly facing: Facing;
 }
 
 /**
- * 전면 카메라를 연다. 성공하면 연 카메라를, 아니면 열지 못한 이유를 돌려준다.
+ * 어느 쪽 카메라를 열지. exact 면 그쪽이 없을 때 다른 카메라를 열지 않고 실패한다(missing).
+ * 처음 켤 때는 아무 카메라나 열리면 되고, 전면·후면을 바꿀 때는 반드시 반대쪽이어야 하기 때문이다.
+ */
+export interface CameraRequest {
+  readonly facing: Facing;
+  readonly exact: boolean;
+}
+
+/** 실제로 열린 쪽. 기기가 알려 주지 않으면 요청한 쪽으로 본다. */
+function openedFacing(tracks: readonly MediaStreamTrack[], requested: Facing): Facing {
+  const reported = tracks[0]?.getSettings().facingMode;
+  return reported === 'user' || reported === 'environment' ? reported : requested;
+}
+
+function constraints({ facing, exact }: CameraRequest): MediaTrackConstraints {
+  return {
+    facingMode: exact ? { exact: facing } : facing,
+    width: { ideal: IDEAL_WIDTH },
+    height: { ideal: IDEAL_HEIGHT },
+  };
+}
+
+/**
+ * 요청한 쪽 카메라를 연다. 성공하면 연 카메라를, 아니면 열지 못한 이유를 돌려준다.
  * 화면에 올릴 수 있게 된 뒤부터 끊김과 멈춤을 events 로 알린다. 입력을 멈춰 끈 것은 알리지 않는다.
  */
-export async function openCamera(events: CameraEvents): Promise<OpenedCamera | CameraFailure> {
+export async function openCamera(
+  request: CameraRequest,
+  events: CameraEvents,
+): Promise<OpenedCamera | CameraFailure> {
   // HTTPS가 아니거나 오래된 브라우저에서는 mediaDevices 자체가 없다.
   if (!('mediaDevices' in navigator)) return 'unsupported';
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: IDEAL_WIDTH }, height: { ideal: IDEAL_HEIGHT } },
+      video: constraints(request),
       audio: false,
     });
   } catch (error) {
@@ -121,5 +154,13 @@ export async function openCamera(events: CameraEvents): Promise<OpenedCamera | C
   }
   unwatch = watch(video, tracks, events);
   const paused = tracks.some((track) => track.muted);
-  return { source: new VideoSource(video, true, release), paused };
+  const facing = openedFacing(tracks, request.facing);
+  // 전면만 거울처럼 보여 준다.
+  return { source: new VideoSource(video, facing === 'user', release), paused, facing };
+}
+
+/** 기기의 카메라 수. 권한을 받은 뒤에야 정확하다. 셀 수 없으면 0 이다. */
+export async function cameraCount(): Promise<number> {
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  return devices.filter((device) => device.kind === 'videoinput').length;
 }

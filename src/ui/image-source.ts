@@ -1,5 +1,5 @@
 import type { Grid } from '../domain/grid';
-import type { PersonSegmenter } from '../vision/segmenter';
+import type { Frame, PersonSegmenter } from '../vision/segmenter';
 import type { Source, SourceHandlers } from './source';
 
 /**
@@ -11,21 +11,15 @@ export class ImageSource implements Source {
   readonly mode = 'IMAGE';
   private onFrame: () => void = () => undefined;
 
+  /** 쓸 부분. 바뀌지 않는 그림이라 한 번만 정한다. */
+  readonly frame: Frame;
+
   constructor(
-    private readonly picture: HTMLImageElement,
+    picture: HTMLImageElement,
     private readonly release: () => void,
-  ) {}
-
-  get image(): CanvasImageSource {
-    return this.picture;
-  }
-
-  get width(): number {
-    return this.picture.naturalWidth;
-  }
-
-  get height(): number {
-    return this.picture.naturalHeight;
+  ) {
+    const { naturalWidth: width, naturalHeight: height } = picture;
+    this.frame = { source: picture, x: 0, y: 0, width, height };
   }
 
   start(handlers: SourceHandlers): void {
@@ -38,8 +32,7 @@ export class ImageSource implements Source {
   }
 
   presence(grid: Grid, segmenter: PersonSegmenter | null): Float32Array | null {
-    const frame = { source: this.picture, width: this.width, height: this.height };
-    return segmenter?.measureStill(frame, grid) ?? null;
+    return segmenter?.measureStill(this.frame, grid) ?? null;
   }
 
   stop(): void {

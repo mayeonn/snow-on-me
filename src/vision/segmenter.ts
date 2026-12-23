@@ -40,8 +40,12 @@ function create(delegate: Delegate): Promise<ImageSegmenter> {
   );
 }
 
-interface Frame {
+/** 그림에서 쓸 부분. 화면에 그리는 부분과 사람을 찾는 부분이 같아야 하므로 둘 다 이것을 쓴다. */
+export interface Frame {
   readonly source: CanvasImageSource;
+  /** 그림 안에서 쓸 부분의 왼쪽 위와 크기(px) */
+  readonly x: number;
+  readonly y: number;
   readonly width: number;
   readonly height: number;
 }
@@ -135,7 +139,17 @@ export class PersonSegmenter {
       this.input.width = INPUT_WIDTH;
       this.input.height = height;
     }
-    this.context.drawImage(frame.source, 0, 0, this.input.width, this.input.height);
+    this.context.drawImage(
+      frame.source,
+      frame.x,
+      frame.y,
+      frame.width,
+      frame.height,
+      0,
+      0,
+      this.input.width,
+      this.input.height,
+    );
     return this.input;
   }
 }

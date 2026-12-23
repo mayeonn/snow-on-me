@@ -13,8 +13,6 @@ export class Scene extends EventTarget {
   private stage: Stage = fitStage(1, 1, DEFAULT_CELL);
   private world = new SnowWorld(this.stage.grid);
   private pixelRatio = 1;
-  /** 그릴 입력. 처음 입력이 정해지기 전에는 없다. */
-  private source: Source | null = null;
   /** 눈송이 진하기(0~1). 그리기에만 쓰는 값이라 눈 설정과 따로 둔다. */
   flakeOpacity = DEFAULT_FLAKE_OPACITY;
 
@@ -25,9 +23,8 @@ export class Scene extends EventTarget {
     super();
   }
 
-  /** 입력을 바꾼다. 다른 장면이 되므로 쌓인 눈은 지운다. */
-  use(source: Source): void {
-    this.source = source;
+  /** 다른 장면이 되었다. 쌓인 눈을 지우고 새로 시작한다. */
+  restart(): void {
     this.world = new SnowWorld(this.stage.grid, Math.random, this.world.settings);
   }
 
@@ -66,15 +63,15 @@ export class Scene extends EventTarget {
     this.world.sense(confidence);
   }
 
-  /** dt 초만큼 눈을 움직이고 그린다. */
-  draw(dt: number): void {
-    if (this.source === null) return;
+  /** dt 초만큼 눈을 움직이고 source 위에 그린다. 입력이 없으면 그리지 않는다. */
+  draw(dt: number, source: Source | null): void {
+    if (source === null) return;
     this.world.step(dt);
     const ratio = this.pixelRatio;
     this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawScene(this.context, this.source.image, this.world, {
+    drawScene(this.context, source.frame, this.world, {
       stage: this.stage,
-      mirrored: this.source.mirrored,
+      mirrored: source.mirrored,
       flakeOpacity: this.flakeOpacity,
     });
   }

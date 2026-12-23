@@ -1,4 +1,5 @@
 import type { Grid } from '../domain/grid';
+import type { Frame } from '../vision/segmenter';
 import type { Source, SourceHandlers } from './source';
 
 const WIDTH = 640;
@@ -98,19 +99,14 @@ export class DemoSource implements Source {
   readonly mirrored = false;
   /** 사람 모양을 직접 그리므로 모델이 필요 없다. */
   readonly mode = null;
-  readonly width = WIDTH;
-  readonly height = HEIGHT;
   private readonly picture = canvasOf(WIDTH, HEIGHT);
+  readonly frame: Frame = { source: this.picture, x: 0, y: 0, width: WIDTH, height: HEIGHT };
   private readonly mask = canvasOf(WIDTH, HEIGHT);
   /** 사람 모양을 격자 크기로 줄여 읽는 캔버스와 그 결과. 격자가 바뀔 때만 다시 잡는다. */
   private readonly cells = canvasOf(1, 1);
   private readonly cellsContext = context2d(this.cells, true);
   private confidence = new Float32Array(1);
   private frameRequest = 0;
-
-  get image(): CanvasImageSource {
-    return this.picture;
-  }
 
   start(handlers: SourceHandlers): void {
     const next = (now: number): void => {

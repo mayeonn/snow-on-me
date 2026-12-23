@@ -152,9 +152,10 @@ export class StatusBoard {
     private readonly toast: Toast,
   ) {}
 
-  setInput(input: InputState): void {
-    this.waitingHint = awaitsHint(this.waitingHint, this.input, input);
-    if (input.kind !== 'camera') this.closeHint();
+  /** 지금 보이는 입력. null 이면 보이는 입력이 없다(카메라를 바꾸느라 잠시 끈 동안). */
+  setInput(input: InputState | null): void {
+    this.waitingHint = input !== null && awaitsHint(this.waitingHint, this.input, input);
+    if (input?.kind !== 'camera') this.closeHint();
     this.input = input;
     this.note = null;
     this.render();
@@ -181,7 +182,8 @@ export class StatusBoard {
   private render(): void {
     if (this.waitingHint && this.model.kind === 'ready') {
       this.waitingHint = false;
-      this.closeHint = this.toast.show(HINT_TEXT, HINT_MS);
+      // 다른 안내(전환 실패 등)가 떠 있으면 그것을 덮지 않고 힌트는 건너뛴다.
+      if (!this.toast.showing) this.closeHint = this.toast.show(HINT_TEXT, HINT_MS);
     }
     const { input, model, asking, note } = this;
     const message = describe({ input, model, asking, note });
