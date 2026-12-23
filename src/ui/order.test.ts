@@ -22,4 +22,22 @@ describe('입력 요청의 순서', () => {
     order.next(); // 열지 못해 claim 하지 않은 파일
     expect(order.claim(camera)).toBe(true);
   });
+
+  it('뒤에 요청한 입력이 보이면 앞 요청은 지난 것이다', () => {
+    const order = new RequestOrder();
+    const camera = order.next();
+    expect(order.stale(camera)).toBe(false);
+    order.claim(order.next());
+    expect(order.stale(camera)).toBe(true);
+  });
+
+  it('카메라를 다시 요청하면 앞선 카메라 요청은 대체된다. 파일 요청은 카메라 요청을 대체하지 않는다', () => {
+    const order = new RequestOrder();
+    const first = order.nextCamera();
+    order.next();
+    expect(order.replaced(first)).toBe(false);
+    const second = order.nextCamera();
+    expect(order.replaced(first)).toBe(true);
+    expect(order.replaced(second)).toBe(false);
+  });
 });

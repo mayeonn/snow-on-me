@@ -1,55 +1,103 @@
 import { describe as group, expect, it } from 'vitest';
 import { ASKING_TEXT } from './messages';
-import { awaitsHint, describe } from './status';
+import {
+  awaitsHint,
+  describe as describeView,
+  failureText,
+  type InputState,
+  type ModelState,
+} from './status';
+
+const describe = (input: InputState | null, model: ModelState, asking: boolean) =>
+  describeView({ input, model, asking, note: null });
 
 group('상태 문구', () => {
   it('카메라 권한을 묻기 전에는 영상이 기기 밖으로 나가지 않는다고 알린다', () => {
-    expect(describe({ kind: 'asking' }, { kind: 'loading' })?.text).toBe(ASKING_TEXT);
+    expect(describe({ kind: 'file' }, { kind: 'loading' }, true)?.text).toBe(ASKING_TEXT);
+  });
+
+  it('다시 시도해야 하는 모델 실패는 남겨 둔 안내와 카메라 멈춤보다 먼저 보여 준다', () => {
+    const failed = { kind: 'failed', offline: false } as const;
+    const note = { kind: 'camera-failed', reason: 'denied' } as const;
+    expect(
+      describeView({ input: { kind: 'file' }, model: failed, asking: false, note })?.retry,
+    ).toBe(true);
+    const paused = { kind: 'camera', paused: true } as const;
+    expect(describeView({ input: paused, model: failed, asking: false, note: null })?.retry).toBe(
+      true,
+    );
+  });
+
+  it('보던 입력에 남긴 안내를 입력보다 먼저 보여 준다', () => {
+    const model = { kind: 'ready' } as const;
+    expect(
+      describeView({
+        input: { kind: 'file' },
+        model,
+        asking: false,
+        note: { kind: 'camera-failed', reason: 'denied' },
+      })?.text,
+    ).toBe(failureText('denied', false));
+    expect(
+      describeView({ input: { kind: 'camera', paused: true }, model, asking: false, note: null })
+        ?.text,
+    ).toContain('잠시 멈췄어요');
+  });
+
+  it('보던 것이 없으면 아무것도 보여 주지 않는다', () => {
+    expect(describe(null, { kind: 'ready' }, false)).toBeNull();
   });
 
   it('카메라를 못 쓰면 이유와 함께 예시로 보여 준다고 알리고, 모델 상태는 보이지 않는다', () => {
     const failed = { kind: 'failed', offline: true } as const;
-    expect(describe({ kind: 'demo', reason: 'denied' }, failed)).toEqual({
+    expect(describe({ kind: 'demo', reason: 'denied' }, failed, false)).toEqual({
       text: '카메라 권한이 없어요. 예시로 보여 드릴게요. 브라우저 설정에서 카메라를 허용한 뒤 Camera를 눌러 주세요.',
       retry: false,
     });
-    expect(describe({ kind: 'demo', reason: 'missing' }, failed)?.text).toContain(
+    expect(describe({ kind: 'demo', reason: 'missing' }, failed, false)?.text).toContain(
       '카메라가 없어요',
     );
-    expect(describe({ kind: 'demo', reason: 'busy' }, failed)?.text).toContain('다른 앱');
-    expect(describe({ kind: 'demo', reason: 'unsupported' }, failed)?.text).toContain('브라우저');
-    expect(describe({ kind: 'demo', reason: 'unplayable' }, failed)?.text).toContain('재생하지');
+    expect(describe({ kind: 'demo', reason: 'busy' }, failed, false)?.text).toContain('다른 앱');
+    expect(describe({ kind: 'demo', reason: 'unsupported' }, failed, false)?.text).toContain(
+      '브라우저',
+    );
+    expect(describe({ kind: 'demo', reason: 'unplayable' }, failed, false)?.text).toContain(
+      '재생하지',
+    );
   });
 
   it('카메라나 불러온 파일을 쓰면 모델 상태를 보여 주고, 실패했을 때만 다시 시도를 둔다', () => {
-    expect(describe({ kind: 'camera' }, { kind: 'loading' })?.retry).toBe(false);
-    expect(describe({ kind: 'file' }, { kind: 'slow' })?.text).toContain('오래 걸리고');
-    expect(describe({ kind: 'camera' }, { kind: 'failed', offline: true })).toEqual({
+    expect(describe({ kind: 'camera', paused: false }, { kind: 'loading' }, false)?.retry).toBe(
+      false,
+    );
+    expect(describe({ kind: 'file' }, { kind: 'slow' }, false)?.text).toContain('오래 걸리고');
+    expect(
+      describe({ kind: 'camera', paused: false }, { kind: 'failed', offline: true }, false),
+    ).toEqual({
       text: '인터넷 연결이 끊겨 있어요.',
       retry: true,
     });
-    expect(describe({ kind: 'file' }, { kind: 'failed', offline: false })?.text).toContain(
+    expect(describe({ kind: 'file' }, { kind: 'failed', offline: false }, false)?.text).toContain(
       '불러오지',
     );
   });
 
   it('모드를 바꾸는 중에는 알리지 않고, 바꾸기에 실패하면 다시 시도를 둔다', () => {
-    expect(describe({ kind: 'camera' }, { kind: 'switching' })).toBeNull();
-    expect(describe({ kind: 'file' }, { kind: 'switch-failed' })?.retry).toBe(true);
+    expect(describe({ kind: 'camera', paused: false }, { kind: 'switching' }, false)).toBeNull();
+    expect(describe({ kind: 'file' }, { kind: 'switch-failed' }, false)?.retry).toBe(true);
   });
 
   it('모두 준비되면 아무것도 보여 주지 않는다', () => {
-    expect(describe({ kind: 'camera' }, { kind: 'ready' })).toBeNull();
+    expect(describe({ kind: 'camera', paused: false }, { kind: 'ready' }, false)).toBeNull();
   });
 });
 
 group('힌트', () => {
-  const camera = { kind: 'camera' } as const;
+  const camera = { kind: 'camera', paused: false } as const;
   const file = { kind: 'file' } as const;
-  const asking = { kind: 'asking' } as const;
 
   it('카메라 화면이 시작될 때마다 기다리기 시작한다', () => {
-    expect(awaitsHint(false, asking, camera)).toBe(true);
+    expect(awaitsHint(false, null, camera)).toBe(true);
     expect(awaitsHint(false, file, camera)).toBe(true);
   });
 
@@ -60,6 +108,17 @@ group('힌트', () => {
 
   it('카메라를 떠나면 그만둔다', () => {
     expect(awaitsHint(true, camera, file)).toBe(false);
-    expect(awaitsHint(true, asking, { kind: 'demo', reason: 'denied' })).toBe(false);
+    expect(awaitsHint(true, null, { kind: 'demo', reason: 'denied' })).toBe(false);
+  });
+});
+
+group('카메라를 못 쓴 이유', () => {
+  it('예시를 보여 줄 때만 그 말을 넣는다', () => {
+    expect(failureText('ended', true)).toBe(
+      '카메라 연결이 끊겼어요. 예시로 보여 드릴게요. Camera를 눌러 다시 연결해 주세요.',
+    );
+    expect(failureText('denied', false)).toBe(
+      '카메라 권한이 없어요. 브라우저 설정에서 카메라를 허용한 뒤 Camera를 눌러 주세요.',
+    );
   });
 });

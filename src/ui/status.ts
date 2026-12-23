@@ -2,9 +2,13 @@ import { ASKING_TEXT } from './messages';
 import type { CameraFailure } from './camera';
 import type { Toast } from './toast';
 
-/** 지금 화면에 쓰는 입력. 예시 실루엣이면 카메라를 못 쓴 이유도 함께 둔다. */
+/**
+ * 지금 화면에 쓰는 입력. 카메라면 잠시 멈췄는지(다른 앱의 점유, 백그라운드에 다녀옴)를,
+ * 예시 실루엣이면 카메라를 못 쓴 이유를 함께 둔다.
+ */
 export type InputState =
-  | { readonly kind: 'asking' | 'camera' | 'file' }
+  | { readonly kind: 'file' }
+  | { readonly kind: 'camera'; readonly paused: boolean }
   | { readonly kind: 'demo'; readonly reason: CameraFailure };
 
 /**
@@ -15,6 +19,21 @@ export type ModelState =
   | { readonly kind: 'loading' | 'slow' | 'switching' | 'ready' | 'switch-failed' }
   | { readonly kind: 'failed'; readonly offline: boolean };
 
+/** 보던 입력은 그대로인 채 상태 줄에 남겨 두는 안내. 영상·사진을 보다 카메라를 열지 못한 이유다. */
+export interface Note {
+  readonly kind: 'camera-failed';
+  readonly reason: CameraFailure;
+}
+
+/** 상태 문구를 정하는 데 드는 것 */
+export interface StatusView {
+  readonly input: InputState | null;
+  readonly model: ModelState;
+  /** 카메라 권한을 묻는 중인지 */
+  readonly asking: boolean;
+  readonly note: Note | null;
+}
+
 export interface StatusMessage {
   readonly text: string;
   readonly retry: boolean;
@@ -23,6 +42,7 @@ export interface StatusMessage {
 /** 카메라로 눈이 쌓이기 시작할 때 "움직여 보세요"를 띄워 두는 시간 */
 const HINT_MS = 6000;
 const HINT_TEXT = '움직여 보세요. 쌓인 눈이 떨어져요.';
+const PAUSED_TEXT = '카메라가 잠시 멈췄어요. 다시 이어지면 계속돼요.';
 
 /** 카메라를 못 쓴 이유와, 사용자가 풀 수 있으면 그 방법 */
 const FAILURE_TEXT: Record<CameraFailure, { readonly reason: string; readonly fix?: string }> = {
@@ -40,7 +60,22 @@ const FAILURE_TEXT: Record<CameraFailure, { readonly reason: string; readonly fi
     reason: '카메라 영상을 재생하지 못했어요.',
     fix: 'Camera를 눌러 다시 시도해 주세요.',
   },
+  ended: {
+    reason: '카메라 연결이 끊겼어요.',
+    fix: 'Camera를 눌러 다시 연결해 주세요.',
+  },
 };
+
+/** 카메라를 못 쓴 이유와 푸는 방법. demo 면 대신 예시를 보여 준다는 말을 넣는다. */
+export function failureText(failure: CameraFailure, demo: boolean): string {
+  const { reason, fix } = FAILURE_TEXT[failure];
+  const parts = [reason, demo ? '예시로 보여 드릴게요.' : undefined, fix];
+  return parts.filter((part) => part !== undefined).join(' ');
+}
+
+function needsRetry(model: ModelState): boolean {
+  return model.kind === 'failed' || model.kind === 'switch-failed';
+}
 
 function describeModel(model: ModelState): StatusMessage | null {
   switch (model.kind) {
@@ -64,18 +99,23 @@ function describeModel(model: ModelState): StatusMessage | null {
 
 /**
  * 입력과 모델 상태를 합쳐 지금 보여 줄 문구 하나를 정한다.
+ * 카메라 권한을 묻는 동안(asking)은 보던 입력과 상관없이 권한 안내를 보여 준다.
  * 예시 실루엣은 모델 없이 돌아가므로, 그때는 모델 상태를 보여 주지 않는다.
  */
-export function describe(input: InputState, model: ModelState): StatusMessage | null {
+export function describe({ input, model, asking, note }: StatusView): StatusMessage | null {
+  if (asking) return { text: ASKING_TEXT, retry: false };
+  // 다시 시도해야 하는 모델 실패는 남겨 둔 안내보다 먼저 보여 준다.
+  if (input?.kind !== 'demo' && needsRetry(model)) return describeModel(model);
+  if (note !== null) return { text: failureText(note.reason, false), retry: false };
+  return input === null ? null : describeInput(input, model);
+}
+
+function describeInput(input: InputState, model: ModelState): StatusMessage | null {
   switch (input.kind) {
-    case 'asking':
-      return { text: ASKING_TEXT, retry: false };
-    case 'demo': {
-      const { reason, fix } = FAILURE_TEXT[input.reason];
-      const text = [reason, '예시로 보여 드릴게요.', fix].filter((part) => part !== undefined);
-      return { text: text.join(' '), retry: false };
-    }
+    case 'demo':
+      return { text: failureText(input.reason, true), retry: false };
     case 'camera':
+      return input.paused ? { text: PAUSED_TEXT, retry: false } : describeModel(model);
     case 'file':
       return describeModel(model);
   }
@@ -85,9 +125,9 @@ export function describe(input: InputState, model: ModelState): StatusMessage | 
  * 힌트를 기다리는지. 카메라 화면이 새로 시작되면 기다리기 시작하고, 카메라를 떠나면 그만둔다.
  * 기다리다가 모델이 준비되면 힌트를 띄운다.
  */
-export function awaitsHint(waiting: boolean, from: InputState, to: InputState): boolean {
+export function awaitsHint(waiting: boolean, from: InputState | null, to: InputState): boolean {
   if (to.kind !== 'camera') return false;
-  return waiting || from.kind !== 'camera';
+  return waiting || from?.kind !== 'camera';
 }
 
 export interface StatusElements {
@@ -100,8 +140,10 @@ export interface StatusElements {
 
 /** 화면의 상태 문구와 힌트. 입력과 모델은 상태만 알리고, 무엇을 보여 줄지는 여기서 정한다. */
 export class StatusBoard {
-  private input: InputState = { kind: 'asking' };
+  private input: InputState | null = null;
   private model: ModelState = { kind: 'loading' };
+  private asking = false;
+  private note: Note | null = null;
   private waitingHint = false;
   private closeHint: () => void = () => undefined;
 
@@ -114,6 +156,20 @@ export class StatusBoard {
     this.waitingHint = awaitsHint(this.waitingHint, this.input, input);
     if (input.kind !== 'camera') this.closeHint();
     this.input = input;
+    this.note = null;
+    this.render();
+  }
+
+  /** 카메라 권한을 묻는 중인지. 보던 입력은 그대로 기억한다. */
+  setAsking(asking: boolean): void {
+    this.asking = asking;
+    if (asking) this.note = null;
+    this.render();
+  }
+
+  /** 보던 입력은 그대로 두고 상태 줄에 남길 안내. null 이면 지운다. */
+  setNote(note: Note | null): void {
+    this.note = note;
     this.render();
   }
 
@@ -127,7 +183,8 @@ export class StatusBoard {
       this.waitingHint = false;
       this.closeHint = this.toast.show(HINT_TEXT, HINT_MS);
     }
-    const message = describe(this.input, this.model);
+    const { input, model, asking, note } = this;
+    const message = describe({ input, model, asking, note });
     const { line, text, retry } = this.elements;
     line.hidden = message === null;
     text.textContent = message?.text ?? '';
