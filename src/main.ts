@@ -62,14 +62,14 @@ animate((dt, now) => {
 
 const recordButton = find(document, 'record', HTMLButtonElement);
 const cameraButton = find(document, 'use-camera', HTMLButtonElement);
-// 카메라가 돌아왔는데 전환 버튼이 보이지 않으면, 잃은 키보드 초점은 가까운 녹화 버튼으로 옮긴다.
-const flip = new FlipButton(find(document, 'flip-camera', HTMLButtonElement), recordButton);
+const flip = new FlipButton(find(document, 'flip-camera', HTMLButtonElement));
 const inputs = new Inputs(
   { player, board, toast, flip, idle: new IdleWatch(window, IDLE_MS) },
   {
     file: find(document, 'file', HTMLInputElement),
     cameraButton,
-    cameraFocusFallback: recordButton,
+    // 카메라가 화면에 올라 Camera 버튼이나 전환 버튼이 숨으면, 잃은 키보드 초점은 가까운 녹화 버튼으로 옮긴다.
+    focusFallback: recordButton,
   },
 );
 // 보이는 입력이 바뀔 때마다 알린다. 카메라 권한을 정했는지는 helpGuide 가 판단한다.

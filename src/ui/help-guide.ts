@@ -6,9 +6,17 @@ const SEEN_KEY = 'snow-on-me:help-seen';
 /** 본 적이 있는지 기억하는 곳. 기기에서는 localStorage 다. */
 export type SeenStore = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** 도움말 창(popover)에서 이 모듈이 쓰는 부분. 열고 닫힐 때 toggle 이벤트(newState)를 보낸다. */
+/**
+ * 도움말 창(popover)에서 이 모듈이 쓰는 부분.
+ * 열고 닫기 직전에 beforetoggle 이벤트(newState)를 그 자리에서 보낸다. showPopover() 안에서도 바로 온다.
+ */
 export interface Popover extends EventTarget {
   showPopover(): void;
+}
+
+/** 이 beforetoggle 이 창을 여는 것인지 */
+function isOpening(event: Event): boolean {
+  return 'newState' in event && event.newState === 'open';
 }
 
 export interface HelpGuideParts {
@@ -17,11 +25,6 @@ export interface HelpGuideParts {
   readonly hints: { holdHints(held: boolean): void };
   /** 저장소를 쓸 수 없는 브라우저(사생활 보호 모드 등)에서는 null. 기억하지 못해 다음 방문에도 처음으로 본다. */
   readonly store: SeenStore | null;
-}
-
-/** 도움말 창이 열렸는지. 열고 닫힐 때 오는 toggle 이벤트로 안다. */
-function isOpening(event: Event): boolean {
-  return 'newState' in event && event.newState === 'open';
 }
 
 /**
@@ -35,21 +38,19 @@ export class HelpGuide {
   readonly first: boolean;
   /** 이번 방문에 도움말을 연 적이 있는지 */
   private opened = false;
-  /** 도움말 창이 지금 떠 있는지 */
-  private open = false;
 
   constructor(private readonly parts: HelpGuideParts) {
-    const { help } = parts;
     this.first = !readSeen(parts.store);
-    help.addEventListener('toggle', (event) => {
-      this.open = isOpening(event);
-      if (this.open) {
+    // toggle 은 나중에 오고 빠르게 열고 닫으면 하나로 합쳐지므로, 그 자리에서 오는 beforetoggle 을 듣는다.
+    parts.help.addEventListener('beforetoggle', (event) => {
+      const open = isOpening(event);
+      if (open && !this.opened) {
         this.opened = true;
         writeSeen(parts.store);
       }
-      this.hold();
+      this.hold(open);
     });
-    this.hold();
+    this.hold(false);
   }
 
   /**
@@ -59,15 +60,12 @@ export class HelpGuide {
   welcome(shown: InputState | null): void {
     if (!this.first || this.opened) return;
     if (shown === null || shown.kind === 'file') return;
-    // 창이 열렸다는 toggle 이벤트는 나중에 오므로, 그 사이 다시 부르거나 안내가 뜨지 않게 먼저 적어 둔다.
-    this.opened = true;
-    this.open = true;
-    this.hold();
     this.parts.help.showPopover();
   }
 
-  private hold(): void {
-    this.parts.hints.holdHints(this.open || (this.first && !this.opened));
+  /** open: 도움말 창이 떠 있는지. 따로 들고 있지 않고 창이 보낸 이벤트에서 받는다. */
+  private hold(open: boolean): void {
+    this.parts.hints.holdHints(open || (this.first && !this.opened));
   }
 }
 

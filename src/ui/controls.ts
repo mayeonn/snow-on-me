@@ -17,7 +17,7 @@ interface Slider {
 const PERCENT = 100;
 const percent = (v: number): string => `${String(Math.round(v * PERCENT))}%`;
 
-/** 조절 슬라이더. 범위, 표시 형식, 바꾸는 값이 이 표에만 있다. */
+/** 조절 슬라이더. 범위, 표시 형식, 바꾸는 값을 이 표에 둔다. 블록 크기의 범위는 기본값 계산과 함께 defaults.ts 에 둔다. */
 const SLIDERS: readonly Slider[] = [
   {
     name: 'Snowfall',
@@ -51,7 +51,9 @@ const SLIDERS: readonly Slider[] = [
     step: 0.05,
     format: percent,
     get: (scene) => scene.settings.stickiness,
-    set: (scene, v) => (scene.settings.stickiness = v),
+    set: (scene, v) => {
+      scene.setStickiness(v);
+    },
   },
   {
     name: 'Melt',
@@ -61,7 +63,9 @@ const SLIDERS: readonly Slider[] = [
     step: 0.1,
     format: (v) => (v === 0 ? 'off' : v.toFixed(1)),
     get: (scene) => scene.settings.meltRate,
-    set: (scene, v) => (scene.settings.meltRate = v),
+    set: (scene, v) => {
+      scene.setMeltRate(v);
+    },
   },
   {
     name: 'Flake opacity',
@@ -71,7 +75,9 @@ const SLIDERS: readonly Slider[] = [
     step: 0.1,
     format: percent,
     get: (scene) => scene.flakeOpacity,
-    set: (scene, v) => (scene.flakeOpacity = v),
+    set: (scene, v) => {
+      scene.setFlakeOpacity(v);
+    },
   },
 ];
 

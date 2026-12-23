@@ -1,7 +1,7 @@
 import { SnowWorld, type SnowSettings } from '../domain/world';
 import { DEFAULT_FLAKE_OPACITY, drawScene } from './renderer';
 import { sameGrid, type Grid } from '../domain/grid';
-import { followScreen, MIN_CELL } from './defaults';
+import { followScreen, MIN_CELL, type ScreenDefaults } from './defaults';
 import { recordingSize } from './recording';
 import type { Source } from './source';
 import { fitStage, type PixelSize, type Stage } from './stage';
@@ -27,7 +27,7 @@ export class Scene extends EventTarget {
   /** 사용자가 슬라이더로 직접 고른 값. 고르기 전까지는 화면에 맞춘 기본값(defaults.ts)을 따른다. */
   private readonly chosen = { cell: false, density: false };
   /** 눈송이 진하기(0~1). 그리기에만 쓰는 값이라 눈 설정과 따로 둔다. */
-  flakeOpacity = DEFAULT_FLAKE_OPACITY;
+  private opacity = DEFAULT_FLAKE_OPACITY;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -42,9 +42,13 @@ export class Scene extends EventTarget {
     this.world = new SnowWorld(this.stage.grid, Math.random, this.world.settings);
   }
 
-  /** 슬라이더가 바꾸는 눈 설정 */
-  get settings(): SnowSettings {
+  /** 슬라이더가 바꾸는 눈 설정. 바꾸는 것은 아래 setter 로만 한다(눈 양은 직접 고른 것을 기록해야 하므로). */
+  get settings(): Readonly<SnowSettings> {
     return this.world.settings;
+  }
+
+  get flakeOpacity(): number {
+    return this.opacity;
   }
 
   get grid(): Grid {
@@ -56,21 +60,21 @@ export class Scene extends EventTarget {
   }
 
   /**
-   * 캔버스가 화면에 보이는 크기(CSS px)와 화면 배율, 화면 배치(wide: 촬영 화면 옆에 슬라이더 열)에 맞춘다.
-   * 고르지 않은 블록 크기와 눈 양은 화면에 맞춘 기본값으로 바꾸고, 바뀌면 'defaultschange' 를 보낸다.
+   * 캔버스가 화면에 보이는 크기(CSS px)와 화면 배율에 맞춘다.
+   * 고르지 않은 블록 크기와 눈 양은 defaults(화면에 맞춘 기본값)로 바꾸고, 바뀌면 'defaultschange' 를 보낸다.
    */
-  resize(width: number, height: number, pixelRatio: number, wide: boolean): void {
+  resize(width: number, height: number, pixelRatio: number, defaults: ScreenDefaults): void {
     const { stage, settings, chosen } = this;
     const reshaped =
       width !== stage.width || height !== stage.height || pixelRatio !== this.pixelRatio;
     const { cell, density } = followScreen(
       chosen,
       { cell: stage.cell, density: settings.density },
-      { width, height, wide },
+      defaults,
     );
     const defaultsChanged = cell !== stage.cell || density !== settings.density;
     this.pixelRatio = pixelRatio;
-    settings.density = density;
+    this.world.settings.density = density;
     this.layout(fitStage(width, height, cell));
     this.fitCanvas(reshaped);
     if (defaultsChanged) this.dispatchEvent(new Event('defaultschange'));
@@ -91,7 +95,19 @@ export class Scene extends EventTarget {
   /** 사용자가 고른 눈 양. 이후로는 화면이 바뀌어도 이 값을 지킨다. */
   setDensity(density: number): void {
     this.chosen.density = true;
-    this.settings.density = density;
+    this.world.settings.density = density;
+  }
+
+  setStickiness(stickiness: number): void {
+    this.world.settings.stickiness = stickiness;
+  }
+
+  setMeltRate(meltRate: number): void {
+    this.world.settings.meltRate = meltRate;
+  }
+
+  setFlakeOpacity(opacity: number): void {
+    this.opacity = opacity;
   }
 
   /** 보이는 크기가 0이다(창이 아주 낮을 때). 그동안은 그릴 곳도, 사람을 찾을 격자도 없다. */
@@ -135,7 +151,7 @@ export class Scene extends EventTarget {
     drawScene(this.context, source.frame, this.world, {
       stage: this.stage,
       mirrored: source.mirrored,
-      flakeOpacity: this.flakeOpacity,
+      flakeOpacity: this.opacity,
     });
   }
 

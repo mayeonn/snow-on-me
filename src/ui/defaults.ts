@@ -28,14 +28,25 @@ export interface ScreenDefaults {
   readonly density: number;
 }
 
+/**
+ * 화면에 맞춘 기본값. screen 은 촬영 화면이 보이는 크기(CSS px)와 화면 배치(wide: 촬영 화면 옆에 슬라이더 열)다.
+ */
+export function screenDefaults(screen: {
+  readonly width: number;
+  readonly height: number;
+  readonly wide: boolean;
+}): ScreenDefaults {
+  return { cell: defaultCell(screen.width, screen.height), density: defaultDensity(screen.wide) };
+}
+
 /** 화면이 바뀌었을 때의 값. 사용자가 직접 고른 값은 지키고, 고르지 않은 값만 화면에 맞춘 기본값으로 바꾼다. */
 export function followScreen(
   chosen: { readonly cell: boolean; readonly density: boolean },
   current: ScreenDefaults,
-  screen: { readonly width: number; readonly height: number; readonly wide: boolean },
+  defaults: ScreenDefaults,
 ): ScreenDefaults {
   return {
-    cell: chosen.cell ? current.cell : defaultCell(screen.width, screen.height),
-    density: chosen.density ? current.density : defaultDensity(screen.wide),
+    cell: chosen.cell ? current.cell : defaults.cell,
+    density: chosen.density ? current.density : defaults.density,
   };
 }

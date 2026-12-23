@@ -2,25 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { HelpGuide, type SeenStore } from './help-guide';
 import type { InputState } from './status';
 
-/** 브라우저처럼 열고 닫을 때 toggle 이벤트(newState)를 보내는 도움말 창. 여는 toggle 은 브라우저처럼 나중에(flush) 보낸다. */
+/** 브라우저처럼 열고 닫기 직전에 beforetoggle(newState)을 그 자리에서 보내는 도움말 창 */
 class FakeHelp extends EventTarget {
   shown = 0;
-  private pending = false;
 
   showPopover(): void {
     this.shown += 1;
-    this.pending = true;
-  }
-
-  /** 미뤄 둔 여는 toggle 을 보낸다. */
-  flush(): void {
-    if (!this.pending) return;
-    this.pending = false;
     this.toggle('open');
   }
 
+  /** 열거나 닫는다(사용자가 누르거나 showPopover 가 연다). */
   toggle(newState: 'open' | 'closed'): void {
-    this.dispatchEvent(Object.assign(new Event('toggle'), { newState }));
+    this.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState }));
   }
 }
 
@@ -72,7 +65,6 @@ describe('처음 온 기기의 도움말', () => {
     const first = visit(store);
     expect(first.guide.first).toBe(true);
     first.guide.welcome(camera);
-    first.help.flush();
     first.guide.welcome(camera);
     expect(first.help.shown).toBe(1);
 
@@ -105,20 +97,19 @@ describe('처음 온 기기의 도움말', () => {
     expect(help.shown).toBe(0);
   });
 
-  it('창이 열렸다는 toggle 이 오기 전에 다시 불려도 한 번만 띄우고, 그 사이 안내를 미룬다', () => {
-    const { help, hints, guide } = visit(memoryStore());
+  it('띄우는 그 자리에서 본 것으로 기억하고 안내를 미루며, 닫으면 안내를 풀어 준다', () => {
+    const store = memoryStore();
+    const { help, hints, guide } = visit(store);
     guide.welcome(camera);
-    guide.welcome(camera);
-    expect(help.shown).toBe(1);
+    expect(visit(store).guide.first).toBe(false);
     expect(hints.held).toBe(true);
-    help.flush();
-    expect(hints.held).toBe(true);
+    help.toggle('closed');
+    expect(hints.held).toBe(false);
   });
 
   it('저장소에 쓰지 못해도 이번 방문에는 한 번만 띄운다', () => {
     const { help, guide } = visit(lockedStore);
     guide.welcome(camera);
-    help.flush();
     help.toggle('closed');
     guide.welcome(camera);
     expect(help.shown).toBe(1);
@@ -130,7 +121,6 @@ describe('안내 토스트 미루기', () => {
     const { help, hints, guide } = visit(memoryStore());
     expect(hints.held).toBe(true);
     guide.welcome(camera);
-    help.flush();
     expect(hints.held).toBe(true);
     help.toggle('closed');
     expect(hints.held).toBe(false);

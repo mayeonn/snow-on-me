@@ -30,7 +30,7 @@ describe('안내 토스트', () => {
     const element = fakeElement();
     const toast = new Toast(element);
     toast.show('첫째', 1000);
-    toast.queue('둘째', 1000);
+    toast.queue('둘째', 1000, () => true);
     expect(element.textContent).toBe('첫째');
     vi.advanceTimersByTime(1000);
     expect(element.textContent).toBe('둘째');
@@ -49,24 +49,21 @@ describe('안내 토스트', () => {
     vi.advanceTimersByTime(1000);
     expect(toast.showing).toBe(false);
     expect(element.textContent).toBe('첫째');
-
-    toast.queue('셋째', 1000, () => allowed);
-    expect(toast.showing).toBe(false);
   });
 
-  it('떠 있는 안내가 없으면 바로 띄운다', () => {
+  it('떠 있는 안내가 없으면 이을 곳이 없으므로 띄우지 않는다', () => {
     const element = fakeElement();
     const toast = new Toast(element);
-    toast.queue('바로', 1000);
-    expect(element.textContent).toBe('바로');
-    expect(toast.showing).toBe(true);
+    toast.queue('잇기', 1000, () => true);
+    vi.advanceTimersByTime(5000);
+    expect(toast.showing).toBe(false);
   });
 
   it('지금 안내가 일찍 닫히면 이어서 띄울 안내는 버린다', () => {
     const element = fakeElement();
     const toast = new Toast(element);
     const close = toast.show('첫째', 1000);
-    toast.queue('둘째', 1000);
+    toast.queue('둘째', 1000, () => true);
     close();
     vi.advanceTimersByTime(5000);
     expect(toast.showing).toBe(false);
@@ -77,7 +74,7 @@ describe('안내 토스트', () => {
     const element = fakeElement();
     const toast = new Toast(element);
     toast.show('첫째', 1000);
-    toast.queue('둘째', 1000);
+    toast.queue('둘째', 1000, () => true);
     toast.show('다른 안내', 1000);
     vi.advanceTimersByTime(1000);
     expect(toast.showing).toBe(false);

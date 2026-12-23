@@ -137,12 +137,13 @@ group('카메라를 못 쓴 이유', () => {
 });
 
 /** 상태 줄 요소와, 띄운 안내를 기록하는 토스트 */
-function board(): { board: StatusBoard; shown: string[] } {
+function board(): { board: StatusBoard; shown: string[]; toast: { showing: boolean } } {
   const shown: string[] = [];
   const toast = {
     showing: false,
     show: (text: string) => {
       shown.push(text);
+      toast.showing = true;
       return () => undefined;
     },
   };
@@ -151,14 +152,16 @@ function board(): { board: StatusBoard; shown: string[] } {
     text: { textContent: '' },
     retry: { hidden: false },
   };
-  return { board: new StatusBoard(elements, toast), shown };
+  return { board: new StatusBoard(elements, toast), shown, toast };
 }
 
 group('힌트를 미룰 때', () => {
   it('미루는 동안에는 띄울 때가 되어도 기다렸다가, 그만 미루면 띄운다', () => {
-    const { board: b, shown } = board();
+    const { board: b, shown, toast } = board();
     let hints = 0;
     b.addEventListener('hint', () => {
+      // 'hint' 를 받는 쪽(회전 안내)이 떠 있는 안내 뒤에 이을 수 있게, 안내를 띄운 다음에 보낸다.
+      expect(toast.showing).toBe(true);
       hints += 1;
     });
     b.holdHints(true);

@@ -1,5 +1,6 @@
 import { FramePacer } from './pacer';
 import { FRAME_RATE } from './frame-rate';
+import { screenDefaults } from './defaults';
 import type { Scene } from './scene';
 
 /** 한 프레임에 흘려보낼 시간의 상한(초). 다른 탭에 다녀온 사이의 시간은 건너뛴다. */
@@ -41,12 +42,15 @@ function wideLayout(): boolean {
 }
 
 /**
- * 캔버스가 화면에 보이는 크기가 바뀔 때(회전, 창 크기, 입력 비율) 장면을 다시 맞춘다.
- * 보이는 크기는 CSS가 입력 비율로 정한다. 화면 배치가 바뀌면 캔버스 크기도 바뀌므로 함께 알린다.
+ * 캔버스가 화면에 보이는 크기가 바뀔 때(회전, 창 크기, 입력 비율) 장면을 다시 맞추고, 그 화면에 맞춘 기본값을 넘긴다.
+ * 보이는 크기는 CSS가 입력 비율로 정한다. 화면 배치가 바뀌면 캔버스 크기도 바뀌므로 그때 배치도 다시 읽는다.
  */
 export function fitToScreen(canvas: HTMLCanvasElement, scene: Scene): void {
   const fit = (): void => {
-    scene.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, wideLayout());
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const defaults = screenDefaults({ width, height, wide: wideLayout() });
+    scene.resize(width, height, window.devicePixelRatio, defaults);
   };
   new ResizeObserver(fit).observe(canvas);
   watchPixelRatio(fit);

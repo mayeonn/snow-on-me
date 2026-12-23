@@ -50,14 +50,10 @@ export class Toast {
   }
 
   /**
-   * 지금 안내가 시간을 다 채워 닫히면 text 를 ms 동안 보여 준다. 떠 있는 안내가 없으면 바로 보여 준다.
-   * when 은 띄울 차례가 왔을 때 보고, false 면 띄우지 않고 버린다.
+   * 지금 떠 있는 안내 뒤에 잇는다. 그 안내가 시간을 다 채워 닫히면, 그때 when 이 맞으면 text 를 ms 동안 보여 준다.
+   * 떠 있는 안내가 없으면 이을 곳이 없으므로 아무것도 하지 않는다.
    */
-  queue(text: string, ms: number, when: () => boolean = () => true): void {
-    if (this.showing) {
-      this.next = { text, ms, when };
-      return;
-    }
-    if (when()) this.show(text, ms);
+  queue(text: string, ms: number, when: () => boolean): void {
+    if (this.showing) this.next = { text, ms, when };
   }
 }

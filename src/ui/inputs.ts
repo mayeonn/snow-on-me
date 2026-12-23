@@ -58,8 +58,8 @@ export interface InputParts {
 export interface InputElements {
   readonly file: HTMLInputElement;
   readonly cameraButton: HTMLButtonElement;
-  /** 카메라가 화면에 올라 Camera 버튼이 숨을 때, 그 버튼에 있던 키보드 초점을 옮길 곳 */
-  readonly cameraFocusFallback: HTMLElement;
+  /** 카메라가 화면에 올랐는데 그 버튼(Camera, 전면·후면 전환)이 보이지 않을 때, 그 버튼에 있던 키보드 초점을 옮길 곳 */
+  readonly focusFallback: HTMLElement;
 }
 
 /**
@@ -177,8 +177,8 @@ export class Inputs extends EventTarget {
   private turnOff(): void {
     this.player.freeze();
     this.flip.detach();
-    this.setShown(null);
     this.elements.cameraButton.hidden = false;
+    this.setShown(null);
   }
 
   /** 쓰던 쪽 카메라를 새로 연다. */
@@ -241,7 +241,9 @@ export class Inputs extends EventTarget {
       this.apply('pick-ended');
       return;
     }
-    if (this.show(request, source, { kind: 'file' })) this.apply('file-shown');
+    this.show(request, source, { kind: 'file' }, () => {
+      this.apply('file-shown');
+    });
   }
 
   /**
@@ -267,9 +269,9 @@ export class Inputs extends EventTarget {
     return {
       onEnded: () => {
         // 같은 순번으로 바꿔, 그사이 요청한 다른 입력이 있으면 그 입력이 이기게 한다.
-        if (this.show(request, new DemoSource(), { kind: 'demo', reason: 'ended' })) {
+        this.show(request, new DemoSource(), { kind: 'demo', reason: 'ended' }, () => {
           this.apply('ended');
-        }
+        });
       },
       onPaused: (paused) => {
         // 끄지 않은 카메라만 알리므로, 멈춤이 오는 카메라는 지금 보이는 카메라다.
@@ -280,32 +282,41 @@ export class Inputs extends EventTarget {
 
   /** 연 카메라를 보여 준다. 화면에 올렸으면 그 쪽을 쓰는 카메라로 정하고 전환 버튼을 붙인다. */
   private showCamera(request: number, { source, paused, facing }: OpenedCamera): boolean {
-    if (!this.show(request, source, { kind: 'camera', paused })) return false;
-    this.facing = facing;
-    this.flip.attach(source);
-    this.apply('opened');
-    return true;
+    return this.show(request, source, { kind: 'camera', paused }, () => {
+      this.facing = facing;
+      this.flip.attach(source, this.elements.focusFallback);
+      this.apply('opened');
+    });
   }
 
-  /** 지금 보이는 입력보다 나중에 요청한 입력만 보여 준다. 아니면 이 입력은 정리하고 false 를 돌려준다. */
-  private show(request: number, source: Source, input: InputState): boolean {
+  /**
+   * 새 입력을 화면에 올린다. 지금 보이는 입력보다 나중에 요청한 입력만 올리고, 아니면 이 입력은 정리하고 false 를 돌려준다.
+   * 올리면 settle(부른 쪽이 할 일: 상태 전이, 전환 버튼)을 하고, Camera 버튼과 키보드 초점을 정리한 뒤 마지막에 보이는 입력이 바뀌었다고 알린다.
+   * 지켜보는 쪽(도움말 창 띄우기 등)이 정리 중인 화면을 보지 않게 하기 위해서다. 새 입력을 올리는 경로는 모두 이 메서드를 거친다.
+   */
+  private show(
+    request: number,
+    source: Source,
+    input: InputState,
+    settle: () => void = () => undefined,
+  ): boolean {
     if (!this.order.claim(request)) {
       source.stop();
       return false;
     }
     this.player.play(source);
     this.dispatchEvent(new Event('replaced'));
+    settle();
     const onCamera = input.kind === 'camera';
-    const { cameraButton, cameraFocusFallback } = this.elements;
+    const { cameraButton, focusFallback } = this.elements;
     // 숨기면 초점을 잃으므로, 숨기기 전에 거기 있었는지 본다.
     const focused = document.activeElement === cameraButton;
     cameraButton.hidden = onCamera;
-    if (onCamera && focused) cameraFocusFallback.focus();
+    if (onCamera && focused) focusFallback.focus();
     if (!onCamera) {
       // 전환 버튼에 있던 키보드 초점은, 그 버튼이 다시 보이지 않으므로 방금 보인 Camera 버튼으로 옮긴다.
-      this.flip.leave(this.elements.cameraButton);
+      this.flip.leave(cameraButton);
     }
-    // Camera 버튼과 그 초점을 정리한 뒤에 알린다. 지켜보는 쪽(도움말 창 띄우기 등)이 숨기기 직전의 버튼을 보지 않게 한다.
     this.setShown(input);
     return true;
   }
