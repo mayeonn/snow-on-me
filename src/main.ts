@@ -1,8 +1,8 @@
 import './ui/style.css';
-import { CameraTools } from './ui/camera-tools';
 import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
+import { FlipButton } from './ui/flip-button';
 import { Inputs } from './ui/inputs';
 import { ModelLoader } from './ui/model';
 import { Player } from './ui/player';
@@ -47,17 +47,15 @@ animate((dt) => {
   player.draw(dt);
 });
 
-const tools = new CameraTools({
-  tools: find(document, 'camera-tools', HTMLElement),
-  flip: find(document, 'flip-camera', HTMLButtonElement),
-  rotate: find(document, 'rotate-frame', HTMLButtonElement),
-});
+const recordButton = find(document, 'record', HTMLButtonElement);
+const cameraButton = find(document, 'use-camera', HTMLButtonElement);
+// 카메라가 돌아왔는데 전환 버튼이 보이지 않으면, 잃은 키보드 초점은 가까운 녹화 버튼으로 옮긴다.
+const flip = new FlipButton(find(document, 'flip-camera', HTMLButtonElement), recordButton);
 const inputs = new Inputs(
-  { player, board, toast, tools },
+  { player, board, toast, flip },
   {
     file: find(document, 'file', HTMLInputElement),
-    cameraButton: find(document, 'use-camera', HTMLButtonElement),
-    flipButton: find(document, 'flip-camera', HTMLButtonElement),
+    cameraButton,
   },
 );
 void inputs.useCamera();
@@ -71,7 +69,7 @@ const sheet = new CaptureSheet({
 });
 new RecordButton(
   {
-    button: find(document, 'record', HTMLButtonElement),
+    button: recordButton,
     time: find(document, 'record-time', HTMLElement),
     canvas,
     sheet,

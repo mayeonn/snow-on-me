@@ -14,51 +14,31 @@
 
       <div id="viewer" class="viewer">
         <canvas id="stage" role="img" aria-label="사람 위로 눈이 쌓이는 화면"></canvas>
-        <div id="camera-tools" class="camera-tools" hidden>
-          <button
-            type="button"
-            id="flip-camera"
-            class="overlay"
-            aria-label="전면·후면 카메라 바꾸기"
-            hidden
+        <button
+          type="button"
+          id="flip-camera"
+          class="overlay"
+          aria-label="전면·후면 카메라 바꾸기"
+          hidden
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M5 7.5h2.5l1.8-2.5h5.4l1.8 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2z"
-              />
-              <path d="M8.8 12.6a3.3 3.3 0 0 1 5.9-1.6M15.2 14.6a3.3 3.3 0 0 1-5.9 1.6" />
-              <path d="M15 9.4v1.8h-1.8M9 17.8V16h1.8" />
-            </svg>
-          </button>
-          <button type="button" id="rotate-frame" class="overlay" aria-label="세로 화면으로 바꾸기">
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M6 8.5h6.5a1.5 1.5 0 0 1 1.5 1.5v9.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 6 8.5z"
-              />
-              <path d="M12 3.2a7.5 7.5 0 0 1 8.3 7.3M18.1 8.9l2.2 1.9 1.9-2.2" />
-            </svg>
-          </button>
-        </div>
+            <path
+              d="M5 7.5h2.5l1.8-2.5h5.4l1.8 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2z"
+            />
+            <path d="M8.8 12.6a3.3 3.3 0 0 1 5.9-1.6M15.2 14.6a3.3 3.3 0 0 1-5.9 1.6" />
+            <path d="M15 9.4v1.8h-1.8M9 17.8V16h1.8" />
+          </svg>
+        </button>
         <button type="button" id="record" class="record" aria-label="녹화 시작">
           <span id="record-time" class="record-time" aria-hidden="true">0:00</span>
         </button>
@@ -200,7 +180,11 @@
           화면 아래 가운데의 녹화 버튼을 누르면 녹화를 시작하고, 다시 누르면 멈춰요. 녹화는 최대
           60초예요.
         </li>
-        <li>아래 슬라이더로 눈 양과 블록 크기를 바꿀 수 있어요.</li>
+        <li>
+          폰이나 태블릿은 기기를 돌리면 가로·세로로 찍을 수 있어요. 화면 자동 회전이 켜져 있어야
+          해요.
+        </li>
+        <li>슬라이더로 눈 양과 블록 크기를 바꿀 수 있어요.</li>
         <li>영상은 기기 안에서만 처리하고, 어디에도 보내지 않아요.</li>
       </ul>
       <p class="links">

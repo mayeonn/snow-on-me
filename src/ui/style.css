@@ -13,6 +13,12 @@
    * 주소창이 접혔다 펴져도 변하지 않는 svh 를 쓴다. 높이가 바뀌면 격자가 다시 만들어져 쌓인 눈이 지워지기 때문이다.
    */
   --stage-max-height: calc(100svh - 220px);
+  --page-padding: clamp(16px, 3vw, 32px);
+  /* 도움말 버튼처럼 작은 원형 버튼의 지름 */
+  --round-size: 32px;
+  --page-max-width: 1200px;
+  --title-size: clamp(32px, 6vw, 64px);
+  --title-line-height: 0.95;
 
   color: var(--ink);
   background: var(--paper);
@@ -27,9 +33,9 @@ body {
 .page {
   display: grid;
   gap: var(--space);
-  max-width: 1200px;
+  max-width: var(--page-max-width);
   margin: 0 auto;
-  padding: clamp(16px, 3vw, 32px);
+  padding: var(--page-padding);
 }
 
 header {
@@ -40,9 +46,9 @@ header {
 
 h1 {
   margin: 0;
-  font-size: clamp(32px, 6vw, 64px);
+  font-size: var(--title-size);
   font-weight: 800;
-  line-height: 0.95;
+  line-height: var(--title-line-height);
   letter-spacing: -0.04em;
 }
 
@@ -66,15 +72,12 @@ h1 {
   background: var(--ink);
 }
 
-.camera-tools {
+#flip-camera {
   position: absolute;
   top: 12px;
   right: 12px;
-  display: flex;
-  gap: 8px;
 }
 
-.camera-tools[hidden],
 .overlay[hidden] {
   display: none;
 }
@@ -320,8 +323,8 @@ input:focus-visible {
   position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  min-height: 32px;
+  width: var(--round-size);
+  min-height: var(--round-size);
   padding: 0;
 }
 
@@ -388,6 +391,74 @@ input:focus-visible {
 .primary:active,
 .secondary:active {
   transform: scale(0.96);
+}
+
+/*
+ * 가로로 든 폰처럼 화면 높이가 낮을 때. 촬영 화면이 화면 높이를 거의 다 쓰게 한다.
+ * 맨 위에 제목과 도움말 버튼, 그 아래 왼쪽에 촬영 화면과 오른쪽에 상태 줄과 버튼, 맨 아래에 슬라이더를 둔다.
+ */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root {
+    --space: 12px;
+    --page-padding: 12px;
+    /* 세로로 들었을 때와 같은 크기. 세로 화면의 너비가 곧 가로 화면의 높이라 vw 대신 vh 로 잰다. */
+    --title-size: clamp(32px, 6vh, 64px);
+    /* 제목 줄의 높이. 제목과 도움말 버튼 중 큰 쪽이 정한다. */
+    --header-height: max(var(--round-size), calc(var(--title-size) * var(--title-line-height)));
+    /* 오른쪽 열(상태 줄과 버튼)의 최소 너비 */
+    --side-min: 12em;
+    --stage-max-height: calc(
+      100svh - 2 * var(--page-padding) - var(--header-height) - var(--space)
+    );
+  }
+
+  /* 촬영 화면 너비를 페이지 내용 너비(cqw) 기준으로 잰다. 스크롤바와 최대 너비가 이미 빠진 값이다. */
+  .page {
+    container-type: inline-size;
+    grid-template-columns: auto minmax(var(--side-min), 1fr);
+    grid-template-areas:
+      'header header'
+      'viewer status'
+      'viewer toolbar'
+      'viewer .'
+      'sliders sliders';
+    grid-template-rows: auto auto auto 1fr auto;
+    align-items: start;
+  }
+
+  header {
+    grid-area: header;
+  }
+
+  /*
+   * 첫 열의 너비는 촬영 화면이 정한다. 캔버스 크기에 끌려가지 않게 너비를 화면 크기로만 계산하고,
+   * 오른쪽 열(최소 --side-min)과 간격을 남긴다.
+   */
+  .viewer {
+    grid-area: viewer;
+    justify-self: start;
+    width: min(
+      calc(var(--stage-max-height) * var(--ratio)),
+      calc(100cqw - var(--side-min) - var(--space))
+    );
+  }
+
+  #status {
+    grid-area: status;
+  }
+
+  /* 버튼 줄과 슬라이더를 페이지 격자에 바로 놓는다. 숨긴 동안은 [hidden] 규칙이 이긴다. */
+  .controls {
+    display: contents;
+  }
+
+  .toolbar {
+    grid-area: toolbar;
+  }
+
+  .sliders {
+    grid-area: sliders;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

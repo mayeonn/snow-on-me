@@ -6,7 +6,7 @@ import {
   type Facing,
   type OpenedCamera,
 } from './camera';
-import type { CameraTools } from './camera-tools';
+import type { FlipButton } from './flip-button';
 import { DemoSource } from './demo-source';
 import { openFile } from './media';
 import { RequestOrder } from './order';
@@ -32,13 +32,12 @@ export interface InputParts {
   readonly player: Player;
   readonly board: StatusBoard;
   readonly toast: Toast;
-  readonly tools: CameraTools;
+  readonly flip: FlipButton;
 }
 
 export interface InputElements {
   readonly file: HTMLInputElement;
   readonly cameraButton: HTMLButtonElement;
-  readonly flipButton: HTMLButtonElement;
 }
 
 /**
@@ -65,7 +64,7 @@ export class Inputs extends EventTarget {
   private readonly player: Player;
   private readonly board: StatusBoard;
   private readonly toast: Toast;
-  private readonly tools: CameraTools;
+  private readonly flip: FlipButton;
 
   constructor(
     parts: InputParts,
@@ -75,10 +74,10 @@ export class Inputs extends EventTarget {
     this.player = parts.player;
     this.board = parts.board;
     this.toast = parts.toast;
-    this.tools = parts.tools;
+    this.flip = parts.flip;
     elements.file.addEventListener('change', () => void this.openChosen());
     elements.cameraButton.addEventListener('click', () => void this.useCamera());
-    elements.flipButton.addEventListener('click', () => void this.flip());
+    this.flip.addEventListener('flip', () => void this.switchSide());
   }
 
   /** 카메라를 켠다. 쓰던 카메라가 도중에 끊기면 이유와 함께 예시 실루엣으로 바꾼다. */
@@ -93,17 +92,17 @@ export class Inputs extends EventTarget {
    * 그동안은 보이는 카메라가 없으므로 Camera 버튼을 보인다. 열기가 매달려도 다시 누를 수 있게 하기 위해서다.
    * 반대쪽을 열지 못하면 원래 카메라를 다시 열고, 그것도 안 되면 보던 것이 없으므로 예시를 보여 준다.
    */
-  private async flip(): Promise<void> {
+  private async switchSide(): Promise<void> {
     const previous = this.facing;
     this.player.stop();
-    this.tools.detach();
+    this.flip.detach();
     this.setShown(null);
     this.elements.cameraButton.hidden = false;
     const target = previous === 'user' ? 'environment' : 'user';
     const request = this.order.nextCamera();
     const outcome = await this.openCamera({ facing: target, exact: true }, request);
     if (outcome.kind !== 'failed') return;
-    if (outcome.reason === 'missing') this.tools.forgetOtherSide();
+    if (outcome.reason === 'missing') this.flip.forgetOtherSide();
     // 같은 순번으로 다시 열어, 그사이 사용자가 고른 입력이 있으면 그 입력이 이기게 한다.
     const back = await this.openCamera({ facing: previous, exact: false }, request);
     if (back.kind === 'opened') this.toast.show(FLIP_FAILED_TEXT, FLIP_FAILED_MS);
@@ -171,11 +170,11 @@ export class Inputs extends EventTarget {
     };
   }
 
-  /** 연 카메라를 보여 준다. 화면에 올렸으면 그 쪽을 쓰는 카메라로 정하고 카메라 버튼들을 붙인다. */
+  /** 연 카메라를 보여 준다. 화면에 올렸으면 그 쪽을 쓰는 카메라로 정하고 전환 버튼을 붙인다. */
   private showCamera(request: number, { source, paused, facing }: OpenedCamera): boolean {
     if (!this.show(request, source, { kind: 'camera', paused })) return false;
     this.facing = facing;
-    this.tools.attach(source);
+    this.flip.attach(source);
     return true;
   }
 
@@ -191,9 +190,8 @@ export class Inputs extends EventTarget {
     const onCamera = input.kind === 'camera';
     this.elements.cameraButton.hidden = onCamera;
     if (!onCamera) {
-      this.tools.detach();
-      // 카메라 버튼들에 있던 키보드 초점은, 그 버튼들이 다시 보이지 않으므로 Camera 버튼으로 옮긴다.
-      if (this.tools.takeLostFocus()) this.elements.cameraButton.focus();
+      // 전환 버튼에 있던 키보드 초점은, 그 버튼이 다시 보이지 않으므로 방금 보인 Camera 버튼으로 옮긴다.
+      this.flip.leave(this.elements.cameraButton);
     }
     return true;
   }

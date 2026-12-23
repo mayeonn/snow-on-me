@@ -1,4 +1,5 @@
 import { offscreenVideo, VideoSource } from './video-source';
+import { followScreen } from './orientation';
 
 /** 전면(user)과 후면(environment) 카메라 */
 export type Facing = 'user' | 'environment';
@@ -112,6 +113,7 @@ function constraints({ facing, exact }: CameraRequest): MediaTrackConstraints {
 /**
  * 요청한 쪽 카메라를 연다. 성공하면 연 카메라를, 아니면 열지 못한 이유를 돌려준다.
  * 화면에 올릴 수 있게 된 뒤부터 끊김과 멈춤을 events 로 알린다. 입력을 멈춰 끈 것은 알리지 않는다.
+ * 연 카메라는 화면 방향의 비율로 잘라 쓰고, 폰을 돌리면 따라간다(followScreen).
  */
 export async function openCamera(
   request: CameraRequest,
@@ -131,32 +133,46 @@ export async function openCamera(
   const video = offscreenVideo();
   video.srcObject = stream;
   const tracks = stream.getTracks();
-  let unwatch = (): void => undefined;
-  // 이 입력이 연 스트림과 영상 요소만 정리한다.
+  // 이 입력이 연 것(스트림, 영상 요소, 구독)만 정리한다. 여는 동안 생긴 것도 여기에 더한다.
+  const cleanups = [
+    (): void => {
+      for (const track of tracks) track.stop();
+    },
+    (): void => {
+      video.remove();
+    },
+  ];
   const release = (): void => {
-    unwatch();
-    for (const track of tracks) track.stop();
-    video.remove();
+    // 나중에 건 것(구독)부터 거꾸로 푼다. 구독이 살아 있는 채로 트랙을 닫지 않기 위해서다.
+    for (const cleanUp of cleanups.toReversed()) cleanUp();
   };
+  const failed = await startPlaying(video, tracks);
+  if (failed !== null) {
+    release();
+    return failed;
+  }
+  const facing = openedFacing(tracks, request.facing);
+  // 전면만 거울처럼 보여 준다.
+  const source = new VideoSource(video, facing === 'user', release);
+  // 구독은 걸자마자 정리에 더한다.
+  cleanups.push(watch(video, tracks, events));
+  cleanups.push(followScreen(source));
+  return { source, paused: tracks.some((track) => track.muted), facing };
+}
+
+/** 카메라 영상을 재생한다. 재생해 화면에 올릴 수 있으면 null, 아니면 그 이유. */
+async function startPlaying(
+  video: HTMLVideoElement,
+  tracks: readonly MediaStreamTrack[],
+): Promise<CameraFailure | null> {
   // 재생을 막으면 play() 가 거부된다. 권한 오류와 이름이 같아도 이유가 다르므로 따로 알린다.
   const playing = await video.play().then(
     () => true,
     () => false,
   );
-  if (!playing) {
-    release();
-    return 'unplayable';
-  }
+  if (!playing) return 'unplayable';
   // 그 전에 이미 끊겼으면 연 것이 아니다.
-  if (tracks.some((track) => track.readyState === 'ended')) {
-    release();
-    return 'ended';
-  }
-  unwatch = watch(video, tracks, events);
-  const paused = tracks.some((track) => track.muted);
-  const facing = openedFacing(tracks, request.facing);
-  // 전면만 거울처럼 보여 준다.
-  return { source: new VideoSource(video, facing === 'user', release), paused, facing };
+  return tracks.some((track) => track.readyState === 'ended') ? 'ended' : null;
 }
 
 /** 기기의 카메라 수. 권한을 받은 뒤에야 정확하다. 셀 수 없으면 0 이다. */
