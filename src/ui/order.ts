@@ -21,6 +21,11 @@ export class RequestOrder {
     return this.camera;
   }
 
+  /** 기다리던 카메라 요청을 버린다. 그 결과는 열리면 정리하고, 실패해도 알리지 않는다. */
+  dropCamera(): void {
+    this.camera = 0;
+  }
+
   /** 뒤에 다른 카메라 요청이 있어 이 카메라 요청의 결과를 쓰지 않는지 */
   replaced(request: number): boolean {
     return request !== this.camera;

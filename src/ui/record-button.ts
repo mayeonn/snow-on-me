@@ -36,7 +36,7 @@ export interface RecordWatch {
   readonly scene: Scene;
 }
 
-/** 찍을 것이 있다. 보이는 입력이 없거나 카메라가 멈춰 있으면 찍을 것이 없다. */
+/** 찍을 것이 있다. 보이는 입력이 없거나(카메라를 꺼 둔 동안 포함) 카메라가 멈춰 있으면 찍을 것이 없다. */
 export function canRecord(input: InputState | null): boolean {
   return input !== null && !(input.kind === 'camera' && input.paused);
 }

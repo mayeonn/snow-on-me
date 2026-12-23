@@ -1,3 +1,4 @@
+import { IDLE_MS } from './idle';
 import { ASKING_TEXT } from './messages';
 import type { CameraFailure } from './camera';
 import type { Toast } from './toast';
@@ -19,11 +20,12 @@ export type ModelState =
   | { readonly kind: 'loading' | 'slow' | 'switching' | 'ready' | 'switch-failed' }
   | { readonly kind: 'failed'; readonly offline: boolean };
 
-/** 보던 입력은 그대로인 채 상태 줄에 남겨 두는 안내. 영상·사진을 보다 카메라를 열지 못한 이유다. */
-export interface Note {
-  readonly kind: 'camera-failed';
-  readonly reason: CameraFailure;
-}
+/**
+ * 보이는 입력과 따로 상태 줄에 남겨 두는 안내. 다음 입력이 올라오거나 카메라를 다시 열 때 지운다.
+ * camera-failed 는 영상·사진을 보다 카메라를 열지 못한 이유, rest 는 조작이 오래 없어 카메라를 끈 것이다.
+ */
+export type Note =
+  { readonly kind: 'camera-failed'; readonly reason: CameraFailure } | { readonly kind: 'rest' };
 
 /** 상태 문구를 정하는 데 드는 것 */
 export interface StatusView {
@@ -43,6 +45,8 @@ export interface StatusMessage {
 const HINT_MS = 6000;
 const HINT_TEXT = '움직여 보세요. 쌓인 눈이 떨어져요.';
 const PAUSED_TEXT = '카메라가 잠시 멈췄어요. 다시 이어지면 계속돼요.';
+const MS_PER_MINUTE = 60_000;
+const REST_TEXT = `${String(IDLE_MS / MS_PER_MINUTE)}분 동안 조작이 없어 카메라를 껐어요. 화면이나 키를 누르면 다시 켜져요.`;
 
 /** 카메라를 못 쓴 이유와, 사용자가 풀 수 있으면 그 방법 */
 const FAILURE_TEXT: Record<CameraFailure, { readonly reason: string; readonly fix?: string }> = {
@@ -106,8 +110,17 @@ export function describe({ input, model, asking, note }: StatusView): StatusMess
   if (asking) return { text: ASKING_TEXT, retry: false };
   // 다시 시도해야 하는 모델 실패는 남겨 둔 안내보다 먼저 보여 준다.
   if (input?.kind !== 'demo' && needsRetry(model)) return describeModel(model);
-  if (note !== null) return { text: failureText(note.reason, false), retry: false };
+  if (note !== null) return describeNote(note);
   return input === null ? null : describeInput(input, model);
+}
+
+function describeNote(note: Note): StatusMessage {
+  switch (note.kind) {
+    case 'camera-failed':
+      return { text: failureText(note.reason, false), retry: false };
+    case 'rest':
+      return { text: REST_TEXT, retry: false };
+  }
 }
 
 function describeInput(input: InputState, model: ModelState): StatusMessage | null {
@@ -152,7 +165,7 @@ export class StatusBoard {
     private readonly toast: Toast,
   ) {}
 
-  /** 지금 보이는 입력. null 이면 보이는 입력이 없다(카메라를 바꾸느라 잠시 끈 동안). */
+  /** 지금 보이는 입력. null 이면 보이는 입력이 없다(카메라를 끄고 마지막 화면을 멈춰 둔 동안이나, 다시 여는 동안). */
   setInput(input: InputState | null): void {
     this.waitingHint = input !== null && awaitsHint(this.waitingHint, this.input, input);
     if (input?.kind !== 'camera') this.closeHint();

@@ -1,3 +1,4 @@
+import { stepCamera, type CameraPhase, type CameraTrigger } from './camera-life';
 import {
   openCamera,
   type CameraFailure,
@@ -8,6 +9,7 @@ import {
 } from './camera';
 import type { FlipButton } from './flip-button';
 import { DemoSource } from './demo-source';
+import { InteractEvent, type IdleWatch } from './idle';
 import { openFile } from './media';
 import { RequestOrder } from './order';
 import type { Player } from './player';
@@ -18,6 +20,22 @@ import type { Toast } from './toast';
 /** 열 수 없는 파일을 골랐을 때 띄우는 안내와 그 시간 */
 const UNREADABLE_TEXT = '이 파일은 열 수 없어요. 다른 영상이나 사진을 골라 주세요.';
 const UNREADABLE_MS = 4000;
+/** 버튼을 누르는 키 */
+const ACTIVATION_KEYS: ReadonlySet<string> = new Set(['Enter', ' ']);
+
+/**
+ * 조작이 controls 중 하나를 누르는 것인지. origin 은 누른 곳(키면 초점이 있던 곳), key 는 누른 키(누르기면 null)다.
+ * 누르기는 그 안을 눌렀으면, 키는 그 안에 초점이 있고 누르는 키(Enter, 스페이스)일 때만 누르는 것이다.
+ */
+export function pressesControl(
+  origin: Node | null,
+  key: string | null,
+  controls: readonly Pick<Node, 'contains'>[],
+): boolean {
+  if (origin === null) return false;
+  if (key !== null && !ACTIVATION_KEYS.has(key)) return false;
+  return controls.some((control) => control.contains(origin));
+}
 /** 전면·후면 전환이 안 되어 원래 카메라로 돌아올 때 띄우는 안내와 그 시간 */
 const FLIP_FAILED_TEXT = '반대쪽 카메라를 열지 못해 원래 카메라로 돌아왔어요.';
 const FLIP_FAILED_MS = 4000;
@@ -27,12 +45,14 @@ type CameraOutcome =
   | { readonly kind: 'opened' | 'superseded' }
   | { readonly kind: 'failed'; readonly request: number; readonly reason: CameraFailure };
 
-/** 입력을 바꾸면 함께 알려야 하는 것들 */
+/** 입력을 바꾸면 함께 알려야 하는 것들과, 카메라를 끄고 켤 계기를 알려 주는 것 */
 export interface InputParts {
   readonly player: Player;
   readonly board: StatusBoard;
   readonly toast: Toast;
   readonly flip: FlipButton;
+  /** 조작과 조작 없음을 알려 준다. 카메라가 켜진 동안만 센다. */
+  readonly idle: IdleWatch;
 }
 
 export interface InputElements {
@@ -52,10 +72,13 @@ export function afterCameraFailure(shown: InputState | null): 'show-demo' | 'upd
 
 /**
  * 어떤 입력을 쓸지 정한다. 카메라가 기본이고, 못 쓰면 예시 실루엣, 사용자가 고르면 파일이다.
+ * 카메라를 끄고 켜는 일은 카메라 상태(phase)와 그 표(stepCamera)로만 정한다. 계기는 모두 apply 로 넘긴다.
  * 새 입력을 화면에 올리면 'replaced', 보이는 입력이나 그 상태(카메라 멈춤, 예시의 이유)가 바뀌면 'shown' 이벤트를 보낸다.
  */
 export class Inputs extends EventTarget {
   private readonly order = new RequestOrder();
+  /** 카메라 상태. 처음에는 아무것도 열지 않았고, start 로 카메라를 연다. */
+  private phase: CameraPhase = 'away';
   /** 지금 화면에 보이는 입력 */
   private state: InputState | null = null;
   /** 쓰는 카메라 쪽. 그 카메라가 화면에 올랐을 때만 바뀐다. */
@@ -65,6 +88,7 @@ export class Inputs extends EventTarget {
   private readonly board: StatusBoard;
   private readonly toast: Toast;
   private readonly flip: FlipButton;
+  private readonly idle: IdleWatch;
 
   constructor(
     parts: InputParts,
@@ -75,13 +99,87 @@ export class Inputs extends EventTarget {
     this.board = parts.board;
     this.toast = parts.toast;
     this.flip = parts.flip;
-    elements.file.addEventListener('change', () => void this.openChosen());
-    elements.cameraButton.addEventListener('click', () => void this.useCamera());
-    this.flip.addEventListener('flip', () => void this.switchSide());
+    this.idle = parts.idle;
+    const { file, cameraButton } = elements;
+    // 파일 창을 띄우는 것은 input 의 click 이다. Open(label)을 누르거나 키로 눌러도 여기로 온다.
+    file.addEventListener('click', () => {
+      this.apply('open');
+    });
+    file.addEventListener('change', () => void this.openChosen());
+    file.addEventListener('cancel', () => {
+      this.apply('pick-ended');
+    });
+    cameraButton.addEventListener('click', () => {
+      this.apply('camera');
+    });
+    this.flip.addEventListener('flip', () => {
+      this.apply('flip');
+    });
+    this.idle.addEventListener('interact', (event) => {
+      if (event instanceof InteractEvent && !this.pressesCameraControl(event)) {
+        this.apply('interact');
+      }
+    });
+    this.idle.addEventListener('idle', () => {
+      this.apply('idle');
+    });
   }
 
-  /** 카메라를 켠다. 쓰던 카메라가 도중에 끊기면 이유와 함께 예시 실루엣으로 바꾼다. */
-  async useCamera(): Promise<void> {
+  /** 처음 카메라를 켠다. Camera 버튼을 누른 것과 같다. */
+  start(): void {
+    this.apply('camera');
+  }
+
+  /** 계기를 카메라 상태 표에 넘기고, 나온 할 일을 한다. 조작 없는 시간은 켜짐에서만 센다. */
+  private apply(trigger: CameraTrigger): void {
+    const { phase, action } = stepCamera(this.phase, trigger);
+    this.phase = phase;
+    this.idle.setCounting(phase === 'live');
+    switch (action) {
+      case 'open-camera':
+        void this.useCamera();
+        return;
+      case 'flip':
+        void this.switchSide();
+        return;
+      case 'rest':
+        this.turnOff();
+        this.board.setNote({ kind: 'rest' });
+        return;
+      case 'pick':
+        // 여는 중이던 카메라는 열려도 쓰지 않는다. 권한 안내도 함께 거둔다.
+        this.order.dropCamera();
+        this.board.setAsking(false);
+        this.turnOff();
+        return;
+      case 'none':
+        return;
+    }
+  }
+
+  /**
+   * Open, Camera, 전환 버튼은 각자의 계기로만 센다. 그 버튼을 누르는 것(누르기, Enter, 스페이스)은 조작으로 다시 세지 않는다.
+   * 초점이 그 버튼에 있어도 다른 키(Tab, 방향키)는 조작이다.
+   */
+  private pressesCameraControl({ origin, key }: InteractEvent): boolean {
+    const { file, cameraButton } = this.elements;
+    const controls = [file, cameraButton, ...(file.labels ?? []), this.flip];
+    return pressesControl(origin instanceof Node ? origin : null, key, controls);
+  }
+
+  /**
+   * 카메라를 끄고 마지막 화면을 멈춘 채 둔다. 멈춘 화면은 보던 입력이 아니므로 보이는 입력은 없다.
+   * 카메라가 화면에 없으므로 Camera 버튼을 보인다.
+   */
+  private turnOff(): void {
+    this.player.freeze();
+    this.flip.detach();
+    this.setShown(null);
+    this.elements.cameraButton.hidden = false;
+  }
+
+  /** 쓰던 쪽 카메라를 새로 연다. */
+  private async useCamera(): Promise<void> {
     const request = this.order.nextCamera();
     const outcome = await this.openCamera({ facing: this.facing, exact: false }, request);
     if (outcome.kind === 'failed') this.cameraFailed(outcome.request, outcome.reason);
@@ -94,10 +192,7 @@ export class Inputs extends EventTarget {
    */
   private async switchSide(): Promise<void> {
     const previous = this.facing;
-    this.player.stop();
-    this.flip.detach();
-    this.setShown(null);
-    this.elements.cameraButton.hidden = false;
+    this.turnOff();
     const target = previous === 'user' ? 'environment' : 'user';
     const request = this.order.nextCamera();
     const outcome = await this.openCamera({ facing: target, exact: true }, request);
@@ -132,18 +227,26 @@ export class Inputs extends EventTarget {
     const chosen = file.files?.[0];
     // 같은 파일을 다시 골라도 change 가 일어나도록 비운다.
     file.value = '';
-    if (chosen === undefined) return;
+    if (chosen === undefined) {
+      this.apply('pick-ended');
+      return;
+    }
     const request = this.order.next();
     const source = await openFile(chosen);
     if (source === null) {
       this.toast.show(UNREADABLE_TEXT, UNREADABLE_MS);
+      this.apply('pick-ended');
       return;
     }
-    this.show(request, source, { kind: 'file' });
+    if (this.show(request, source, { kind: 'file' })) this.apply('file-shown');
   }
 
-  /** 카메라를 열지 못했다. 보던 것은 그대로 두고 이유를 알리거나, 보던 것이 없으면 예시를 보여 준다. */
+  /**
+   * 카메라를 열지 못했다. 보던 것은 그대로 두고 이유를 알리거나, 보던 것이 없으면 예시를 보여 준다.
+   * 멈춰 둔 마지막 화면은 보던 입력이 아니므로, 그때도 예시를 보여 준다.
+   */
   private cameraFailed(request: number, reason: CameraFailure): void {
+    this.apply('failed');
     switch (afterCameraFailure(this.state)) {
       case 'show-demo':
         this.show(request, new DemoSource(), { kind: 'demo', reason });
@@ -161,7 +264,9 @@ export class Inputs extends EventTarget {
     return {
       onEnded: () => {
         // 같은 순번으로 바꿔, 그사이 요청한 다른 입력이 있으면 그 입력이 이기게 한다.
-        this.show(request, new DemoSource(), { kind: 'demo', reason: 'ended' });
+        if (this.show(request, new DemoSource(), { kind: 'demo', reason: 'ended' })) {
+          this.apply('ended');
+        }
       },
       onPaused: (paused) => {
         // 끄지 않은 카메라만 알리므로, 멈춤이 오는 카메라는 지금 보이는 카메라다.
@@ -175,6 +280,7 @@ export class Inputs extends EventTarget {
     if (!this.show(request, source, { kind: 'camera', paused })) return false;
     this.facing = facing;
     this.flip.attach(source);
+    this.apply('opened');
     return true;
   }
 

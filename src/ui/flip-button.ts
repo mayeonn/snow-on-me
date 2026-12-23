@@ -33,7 +33,7 @@ export class FlipButton extends EventTarget {
     });
   }
 
-  /** 카메라가 화면에서 잠시 내려갔다(전면·후면 전환 중). 숨기고, 잃은 초점은 카메라가 돌아올 때 정한다. */
+  /** 카메라가 화면에서 내려갔다(전면·후면 전환, 쉬기, Open). 숨기고, 잃은 초점은 카메라가 돌아올 때 정한다. */
   detach(): void {
     if (document.activeElement === this.button) this.lostFocus = true;
     this.camera = null;
@@ -44,6 +44,11 @@ export class FlipButton extends EventTarget {
   leave(target: HTMLElement): void {
     this.detach();
     this.restoreFocus(target);
+  }
+
+  /** node 가 이 버튼(이나 그 안)인지 */
+  contains(node: Node): boolean {
+    return this.button.contains(node);
   }
 
   /** 반대쪽 카메라가 없다. 다음에 카메라가 올라와도 보이지 않는다. */

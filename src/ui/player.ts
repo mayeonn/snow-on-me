@@ -27,15 +27,21 @@ export class Player {
     models.addEventListener('ready', refresh);
   }
 
-  /** 지금 입력을 멈춘다. 다음 입력이 오기 전에 자원을 먼저 놓아야 할 때 쓴다. 그동안은 그리지 않는다. */
-  stop(): void {
-    this.current?.stop();
+  /**
+   * 지금 입력을 멈추고(카메라를 끌 때) 마지막 화면을 멈춘 채 둔다. 다음 입력이 올라올 때까지 눈은 움직이지 않고,
+   * 캔버스가 지워질 때('resized')만 멈춘 화면으로 다시 채운다.
+   */
+  freeze(): void {
+    if (this.current === null) return;
+    this.current.stop();
     this.current = null;
+    this.scene.hold();
   }
 
-  /** now(ms) 시각에, dt 초만큼 눈을 움직이고 지금 입력 위에 그린다. */
+  /** now(ms) 시각에, dt 초만큼 눈을 움직이고 지금 입력 위에 그린다. 멈춘 동안은 그리지 않는다. */
   draw(dt: number, now: number): void {
-    this.current?.advance(now);
+    if (this.current === null) return;
+    this.current.advance(now);
     this.scene.draw(dt, this.current);
   }
 

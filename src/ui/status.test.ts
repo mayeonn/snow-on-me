@@ -90,6 +90,18 @@ group('상태 문구', () => {
   it('모두 준비되면 아무것도 보여 주지 않는다', () => {
     expect(describe({ kind: 'camera', paused: false }, { kind: 'ready' }, false)).toBeNull();
   });
+
+  it('조작이 없어 카메라를 끈 동안은 이유와 다시 켜는 방법을 알린다', () => {
+    const view = {
+      input: null,
+      model: { kind: 'ready' },
+      asking: false,
+      note: { kind: 'rest' },
+    } as const;
+    expect(describeView(view)?.text).toBe(
+      '2분 동안 조작이 없어 카메라를 껐어요. 화면이나 키를 누르면 다시 켜져요.',
+    );
+  });
 });
 
 group('힌트', () => {

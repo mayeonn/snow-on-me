@@ -40,4 +40,11 @@ describe('입력 요청의 순서', () => {
     expect(order.replaced(first)).toBe(true);
     expect(order.replaced(second)).toBe(false);
   });
+
+  it('기다리던 카메라 요청을 버리면 그 결과는 대체된 것이다', () => {
+    const order = new RequestOrder();
+    const camera = order.nextCamera();
+    order.dropCamera();
+    expect(order.replaced(camera)).toBe(true);
+  });
 });

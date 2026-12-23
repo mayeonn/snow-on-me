@@ -3,6 +3,7 @@ import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
 import { FlipButton } from './ui/flip-button';
+import { IDLE_MS, IdleWatch } from './ui/idle';
 import { showHelpHint } from './ui/help-hint';
 import { Inputs } from './ui/inputs';
 import { ModelLoader } from './ui/model';
@@ -56,13 +57,13 @@ const cameraButton = find(document, 'use-camera', HTMLButtonElement);
 // 카메라가 돌아왔는데 전환 버튼이 보이지 않으면, 잃은 키보드 초점은 가까운 녹화 버튼으로 옮긴다.
 const flip = new FlipButton(find(document, 'flip-camera', HTMLButtonElement), recordButton);
 const inputs = new Inputs(
-  { player, board, toast, flip },
+  { player, board, toast, flip, idle: new IdleWatch(window, IDLE_MS) },
   {
     file: find(document, 'file', HTMLInputElement),
     cameraButton,
   },
 );
-void inputs.useCamera();
+inputs.start();
 
 const sheet = new CaptureSheet({
   dialog: find(document, 'capture-sheet', HTMLDialogElement),
