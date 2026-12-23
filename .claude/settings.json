@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/after-edit.sh" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/before-stop.sh" }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "ask": [
+      "Edit(eslint.config.js)",
+      "Edit(tsconfig.json)",
+      "Edit(vite.config.ts)",
+      "Edit(vercel.json)",
+      "Edit(.claude/**)",
+      "Write(.claude/**)"
+    ]
+  }
+}
