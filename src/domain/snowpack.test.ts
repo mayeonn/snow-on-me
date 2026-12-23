@@ -22,6 +22,26 @@ describe('Snowpack', () => {
     expect(pack.depth[1]).toBe(FULL);
   });
 
+  it('조금 녹은 칸에 내려앉은 눈도 이웃 사람 칸으로 흘러간다', () => {
+    const pack = new Snowpack(grid, sequence(0));
+    const occupied = all();
+    pack.land(4, occupied);
+    pack.melt(0.1);
+    pack.land(4, occupied);
+    expect(pack.depth[4]).toBeCloseTo(0.9);
+    expect(pack.depth[1]).toBe(FULL);
+  });
+
+  it('반 넘게 녹은 칸에 내려앉은 눈은 그 칸을 다시 채운다', () => {
+    const pack = new Snowpack(grid, sequence(0));
+    const occupied = all();
+    pack.land(4, occupied);
+    pack.melt(0.6);
+    pack.land(4, occupied);
+    expect(pack.depth[4]).toBe(FULL);
+    expect(pack.depth[1]).toBe(0);
+  });
+
   it('막힌 방향은 건너뛰고 다음 방향으로 흘러간다', () => {
     const pack = new Snowpack(grid, sequence(0));
     const occupied = all();

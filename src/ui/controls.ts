@@ -33,7 +33,7 @@ const SLIDERS: readonly Slider[] = [
     hint: '블록 크기',
     min: 4,
     max: 16,
-    step: 4,
+    step: 2,
     format: (v) => `${String(v)}px`,
     get: (scene) => scene.cell,
     set: (scene, v) => {

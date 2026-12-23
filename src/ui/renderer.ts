@@ -6,6 +6,8 @@ const SNOW = '#fff';
 /** 눈송이의 가장 작은 크기와, 크기 차이의 폭(CSS px) */
 const FLAKE_MIN = 1;
 const FLAKE_RANGE = 1.8;
+/** 쌓인 눈의 투명도 단계 수 */
+const ALPHA_LEVELS = 10;
 /** 눈송이 진하기의 기본값(0~1) */
 export const DEFAULT_FLAKE_OPACITY = 0.9;
 
@@ -30,30 +32,24 @@ export function drawScene(
 }
 
 /**
- * 쌓인 눈. 대부분인 가득 찬 칸은 경로 하나로 모아 한 번에 칠하고,
- * 녹는 중인 칸만 남은 양만큼 옅게 따로 칠한다.
+ * 쌓인 눈. 남은 양을 ALPHA_LEVELS 단계의 투명도로 묶어, 단계마다 경로 하나로 한 번에 칠한다.
+ * 녹기를 켜면 거의 모든 칸이 조금씩 녹는 중이라, 칸마다 따로 칠하지 않기 위해서다.
  */
 function drawPack(context: CanvasRenderingContext2D, world: SnowWorld, stage: Stage): void {
   const { cols } = world.grid;
   const { cell } = stage;
-  context.fillStyle = SNOW;
-  const at = (index: number): [number, number] => [
-    (index % cols) * cell,
-    Math.floor(index / cols) * cell,
-  ];
-  context.beginPath();
+  const paths = Array.from({ length: ALPHA_LEVELS }, () => new Path2D());
   world.depth.forEach((depth, index) => {
     if (depth <= 0) return;
-    const [x, y] = at(index);
-    if (depth >= 1) {
-      context.rect(x, y, cell, cell);
-      return;
-    }
-    context.globalAlpha = depth;
-    context.fillRect(x, y, cell, cell);
+    const level = Math.min(Math.ceil(depth * ALPHA_LEVELS), ALPHA_LEVELS) - 1;
+    paths[level]?.rect((index % cols) * cell, Math.floor(index / cols) * cell, cell, cell);
+  });
+  context.fillStyle = SNOW;
+  paths.forEach((path, level) => {
+    context.globalAlpha = (level + 1) / ALPHA_LEVELS;
+    context.fill(path);
   });
   context.globalAlpha = 1;
-  context.fill();
 }
 
 function drawChunks(context: CanvasRenderingContext2D, world: SnowWorld, cell: number): void {

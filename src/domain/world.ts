@@ -15,7 +15,7 @@ export interface SnowSettings {
 export const DEFAULT_SETTINGS: Readonly<SnowSettings> = {
   density: 0.8,
   stickiness: 0.2,
-  meltRate: 0,
+  meltRate: 0.2,
 };
 
 /** 사람에게서 떨어져 내리는 눈 덩어리. 좌표는 칸 단위다. */
