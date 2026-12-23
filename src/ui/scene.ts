@@ -7,7 +7,7 @@ import { DEFAULT_CELL, fitStage, type Stage } from './stage';
 /**
  * 입력 영상 위의 눈.
  * 크기의 기준은 캔버스가 화면에 보이는 크기 하나다. 그 크기가 바뀌면 resize 로 다시 맞춘다.
- * 격자가 새로 만들어지면 'regrid' 이벤트를 보낸다.
+ * 격자가 새로 만들어지면 'regrid', 캔버스의 픽셀 크기를 바꾸기 직전에 'resizing' 이벤트를 보낸다.
  */
 export class Scene extends EventTarget {
   private stage: Stage = fitStage(1, 1, DEFAULT_CELL);
@@ -43,8 +43,14 @@ export class Scene extends EventTarget {
 
   /** 캔버스가 화면에 보이는 크기(CSS px)와 화면 배율에 맞춘다. 선명하게 그리려고 실제 픽셀 수로 잡는다. */
   resize(width: number, height: number, pixelRatio: number): void {
-    this.canvas.width = Math.round(width * pixelRatio);
-    this.canvas.height = Math.round(height * pixelRatio);
+    const { canvas } = this;
+    const pixelWidth = Math.round(width * pixelRatio);
+    const pixelHeight = Math.round(height * pixelRatio);
+    if (pixelWidth !== canvas.width || pixelHeight !== canvas.height) {
+      this.dispatchEvent(new Event('resizing'));
+    }
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
     this.pixelRatio = pixelRatio;
     this.layout(fitStage(width, height, this.stage.cell));
   }

@@ -1,10 +1,12 @@
 import './ui/style.css';
 import { CameraTools } from './ui/camera-tools';
+import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
 import { Inputs } from './ui/inputs';
 import { ModelLoader } from './ui/model';
 import { Player } from './ui/player';
+import { RecordButton } from './ui/record-button';
 import { Scene } from './ui/scene';
 import { animate, fitToScreen } from './ui/screen';
 import { StatusBoard } from './ui/status';
@@ -59,3 +61,21 @@ const inputs = new Inputs(
   },
 );
 void inputs.useCamera();
+
+const sheet = new CaptureSheet({
+  dialog: find(document, 'capture-sheet', HTMLDialogElement),
+  preview: find(document, 'capture-preview', HTMLElement),
+  save: find(document, 'capture-save', HTMLButtonElement),
+  download: find(document, 'capture-download', HTMLButtonElement),
+  close: find(document, 'capture-close', HTMLButtonElement),
+});
+new RecordButton(
+  {
+    button: find(document, 'record', HTMLButtonElement),
+    time: find(document, 'record-time', HTMLElement),
+    canvas,
+    sheet,
+    toast,
+  },
+  { inputs, scene },
+);

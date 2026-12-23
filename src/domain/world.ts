@@ -13,7 +13,7 @@ export interface SnowSettings {
 }
 
 export const DEFAULT_SETTINGS: Readonly<SnowSettings> = {
-  density: 0.8,
+  density: 0.4,
   stickiness: 0.2,
   meltRate: 0.2,
 };

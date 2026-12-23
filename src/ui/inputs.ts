@@ -51,11 +51,14 @@ export function afterCameraFailure(shown: InputState | null): 'show-demo' | 'upd
   return shown.kind === 'demo' ? 'update-demo' : 'note';
 }
 
-/** 어떤 입력을 쓸지 정한다. 카메라가 기본이고, 못 쓰면 예시 실루엣, 사용자가 고르면 파일이다. */
-export class Inputs {
+/**
+ * 어떤 입력을 쓸지 정한다. 카메라가 기본이고, 못 쓰면 예시 실루엣, 사용자가 고르면 파일이다.
+ * 새 입력을 화면에 올리면 'replaced', 보이는 입력이나 그 상태(카메라 멈춤, 예시의 이유)가 바뀌면 'shown' 이벤트를 보낸다.
+ */
+export class Inputs extends EventTarget {
   private readonly order = new RequestOrder();
   /** 지금 화면에 보이는 입력 */
-  private shown: InputState | null = null;
+  private state: InputState | null = null;
   /** 쓰는 카메라 쪽. 그 카메라가 화면에 올랐을 때만 바뀐다. */
   private facing: Facing = 'user';
 
@@ -68,6 +71,7 @@ export class Inputs {
     parts: InputParts,
     private readonly elements: InputElements,
   ) {
+    super();
     this.player = parts.player;
     this.board = parts.board;
     this.toast = parts.toast;
@@ -141,7 +145,7 @@ export class Inputs {
 
   /** 카메라를 열지 못했다. 보던 것은 그대로 두고 이유를 알리거나, 보던 것이 없으면 예시를 보여 준다. */
   private cameraFailed(request: number, reason: CameraFailure): void {
-    switch (afterCameraFailure(this.shown)) {
+    switch (afterCameraFailure(this.state)) {
       case 'show-demo':
         this.show(request, new DemoSource(), { kind: 'demo', reason });
         return;
@@ -162,7 +166,7 @@ export class Inputs {
       },
       onPaused: (paused) => {
         // 끄지 않은 카메라만 알리므로, 멈춤이 오는 카메라는 지금 보이는 카메라다.
-        if (this.shown?.kind === 'camera') this.setShown({ kind: 'camera', paused });
+        if (this.state?.kind === 'camera') this.setShown({ kind: 'camera', paused });
       },
     };
   }
@@ -182,6 +186,7 @@ export class Inputs {
       return false;
     }
     this.player.play(source);
+    this.dispatchEvent(new Event('replaced'));
     this.setShown(input);
     const onCamera = input.kind === 'camera';
     this.elements.cameraButton.hidden = onCamera;
@@ -193,9 +198,15 @@ export class Inputs {
     return true;
   }
 
-  /** 지금 보이는 입력을 바꾼다. 상태 줄도 함께 바꾸도록 이 메서드로만 바꾼다. */
+  /** 지금 화면에 보이는 입력. 없으면 null. */
+  get shown(): InputState | null {
+    return this.state;
+  }
+
+  /** 지금 보이는 입력을 바꾼다. 상태 줄과 지켜보는 쪽에도 알리도록 이 메서드로만 바꾼다. */
   private setShown(input: InputState | null): void {
-    this.shown = input;
+    this.state = input;
     this.board.setInput(input);
+    this.dispatchEvent(new Event('shown'));
   }
 }
