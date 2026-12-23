@@ -9,6 +9,7 @@
 | UI        | 프레임워크 없음                 | 화면 대부분이 매 프레임 다시 그리는 캔버스이고, 컨트롤은 몇 개뿐  |
 | 그리기    | Canvas 2D                       | 격자 단위 블록을 그리기에 충분하다. 그리기는 한 모듈에 모은다     |
 | 사람 인식 | MediaPipe `tasks-vision`        | 기기 안에서 돌아간다. 모델과 wasm은 CDN이 아니라 이 사이트가 서빙 |
+| 글꼴      | Pretendard (OFL)                | 기기마다 기본 글꼴이 달라 보이지 않게 사이트가 직접 서빙한다      |
 | 녹화      | `MediaRecorder` + 캔버스 스트림 | 브라우저 내장 기능. Safari에서는 MP4로 저장된다                   |
 | 배포      | Vercel                          | PR마다 미리보기 주소가 생겨 실제 기기에서 바로 확인한다           |
 
@@ -36,7 +37,7 @@ MediaPipe는 영상은 보내지 않지만 사용 지표를 Google로 보내도�
 ## 모델과 라이선스
 
 - 모델: `src/vision/selfie_segmenter.tflite`. Google 공식 배포본(selfie segmenter, float16)을 버전 고정을 위해 레포에 둔다. SHA-256 `191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`.
-- MediaPipe의 라이선스와 NOTICE는 빌드할 때 `third-party-notices.txt`로 함께 배포한다.
+- 함께 배포하는 MediaPipe와 Pretendard의 라이선스는 빌드할 때 `third-party-notices.txt`로 함께 싣는다. 목록은 `vite.config.ts`에 있다.
 
 ## 정석에서 덜어낸 것
 

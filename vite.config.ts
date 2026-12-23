@@ -24,11 +24,20 @@ function askingText(): Plugin {
   };
 }
 
-/** MediaPipe(Apache 2.0)를 배포하므로, 그 라이선스와 NOTICE 를 사이트에 함께 싣는다. */
+/** 사이트와 함께 배포하는 서드파티 코드와 글꼴, 그리고 그 라이선스 파일 */
+const THIRD_PARTY: Record<string, readonly string[]> = {
+  '@mediapipe/tasks-vision': ['LICENSE', 'NOTICE'],
+  pretendard: ['dist/LICENSE.txt'],
+};
+
+/** 함께 배포하는 서드파티의 라이선스 원문을 사이트에 싣는다. */
 function thirdPartyNotices(): Plugin {
-  const files = ['LICENSE', 'NOTICE'].map((name) =>
-    read(`node_modules/@mediapipe/tasks-vision/${name}`),
-  );
+  const text = Object.entries(THIRD_PARTY)
+    .flatMap(([name, files]) => [
+      name,
+      ...files.map((file) => read(`node_modules/${name}/${file}`)),
+    ])
+    .join('\n\n');
   return {
     name: 'third-party-notices',
     apply: 'build',
@@ -36,7 +45,7 @@ function thirdPartyNotices(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'third-party-notices.txt',
-        source: ['@mediapipe/tasks-vision', ...files].join('\n\n'),
+        source: text,
       });
     },
   };

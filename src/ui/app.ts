@@ -1,4 +1,5 @@
 import { startCamera } from './camera';
+import { renderControls } from './controls';
 import { ModelLoader } from './model';
 import { Scene } from './scene';
 import { StatusBoard } from './status';
@@ -33,6 +34,37 @@ function watchFrames(video: HTMLVideoElement, onFrame: (now: number) => void): v
   video.requestVideoFrameCallback(next);
 }
 
+/**
+ * 캔버스 크기를 화면에 맞춘다. CSS가 영상 비율로 캔버스의 보이는 크기를 정하고,
+ * 그 크기가 바뀔 때(회전, 창 크기, 영상 비율) 장면이 따라간다.
+ */
+function fitToScreen(canvas: HTMLCanvasElement, video: HTMLVideoElement, scene: Scene): void {
+  const matchVideo = (): void => {
+    const ratio = `${String(video.videoWidth)} / ${String(video.videoHeight)}`;
+    canvas.style.setProperty('--ratio', ratio);
+  };
+  matchVideo();
+  video.addEventListener('resize', matchVideo);
+  const fit = (): void => {
+    scene.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
+  };
+  new ResizeObserver(fit).observe(canvas);
+  watchPixelRatio(fit);
+}
+
+/** 크기는 그대로인데 화면 배율만 바뀔 때(다른 배율의 모니터로 창을 옮길 때) onChange 를 부른다. */
+function watchPixelRatio(onChange: () => void): void {
+  const query = matchMedia(`(resolution: ${String(window.devicePixelRatio)}dppx)`);
+  query.addEventListener(
+    'change',
+    () => {
+      onChange();
+      watchPixelRatio(onChange);
+    },
+    { once: true },
+  );
+}
+
 /** 카메라 위에 눈이 쌓이는 화면을 시작한다. */
 export async function startApp(root: Document): Promise<void> {
   const canvas = find(root, 'stage', HTMLCanvasElement);
@@ -51,8 +83,11 @@ export async function startApp(root: Document): Promise<void> {
   if (camera !== 'ready') return;
 
   const scene = new Scene(canvas, context, video);
-  video.addEventListener('resize', () => {
-    scene.rebuild();
+  fitToScreen(canvas, video, scene);
+  renderControls(find(root, 'sliders', HTMLElement), scene);
+  find(root, 'controls', HTMLElement).hidden = false;
+  find(root, 'shake', HTMLButtonElement).addEventListener('click', () => {
+    scene.shake();
   });
   watchFrames(video, (now) => {
     if (loader.current !== null) scene.sense(loader.current, now);
