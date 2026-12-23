@@ -1,4 +1,4 @@
-import { PersonSegmenter } from '../vision/segmenter';
+import { PersonSegmenter, type SegmenterMode } from '../vision/segmenter';
 import type { StatusBoard } from './status';
 
 /**
@@ -7,9 +7,12 @@ import type { StatusBoard } from './status';
  */
 const SLOW_AFTER_MS = 15_000;
 
-/** 사람 인식 모델을 한 번만 불러오고, 상태를 상태 문구에 알린다. */
+/** 사람 인식 모델을 한 번만 불러오고, 지금 입력에 맞는 모드로 맞춘다. 상태는 상태 문구에 알린다. */
 export class ModelLoader {
   current: PersonSegmenter | null = null;
+  /** 모델이 준비되거나 모드가 바뀌어 다시 인식할 수 있게 되면 부른다. */
+  onReady: () => void = () => undefined;
+  private mode: SegmenterMode = 'VIDEO';
   private loading = false;
 
   constructor(private readonly board: StatusBoard) {
@@ -18,8 +21,13 @@ export class ModelLoader {
     });
   }
 
+  /** 모델을 불러온다. 이미 있으면 지금 모드로 다시 맞춰 본다. */
   async load(): Promise<void> {
-    if (this.loading || this.current !== null) return;
+    if (this.current !== null) {
+      this.use(this.mode);
+      return;
+    }
+    if (this.loading) return;
     this.loading = true;
     this.board.setModel({ kind: 'loading' });
     const slow = setTimeout(() => {
@@ -27,12 +35,28 @@ export class ModelLoader {
     }, SLOW_AFTER_MS);
     try {
       this.current = await PersonSegmenter.load();
-      this.board.setModel({ kind: 'ready' });
+      this.use(this.mode);
     } catch {
       this.board.setModel({ kind: 'failed', offline: !navigator.onLine });
     } finally {
       clearTimeout(slow);
       this.loading = false;
     }
+  }
+
+  /** 지금 입력이 쓰는 모드로 맞춘다. 모델이 아직 없으면 불러온 뒤에 맞춘다. */
+  use(mode: SegmenterMode): void {
+    this.mode = mode;
+    const segmenter = this.current;
+    if (segmenter === null) return;
+    segmenter.use(mode).then(
+      () => {
+        this.board.setModel({ kind: 'ready' });
+        this.onReady();
+      },
+      () => {
+        this.board.setModel({ kind: 'failed', offline: !navigator.onLine });
+      },
+    );
   }
 }

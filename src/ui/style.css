@@ -4,6 +4,7 @@
   --ink: #000;
   --paper: #fff;
   --muted: #f0f0f0;
+  --line: #d9d9d9;
   /* 화면, 버튼, 슬라이더 사이의 간격. 세 덩어리가 같은 간격으로 떨어져 보이게 한 값만 쓴다. */
   --space: 24px;
   /*
@@ -53,6 +54,36 @@ h1 {
   width: min(100%, calc(var(--stage-max-height) * var(--ratio)));
   aspect-ratio: var(--ratio);
   background: var(--ink);
+}
+
+/* 안내는 화면과 같은 칸에 겹쳐, 화면 아래 가운데에 띄운다. */
+#stage,
+.toast {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.toast {
+  align-self: end;
+  justify-self: center;
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 60%);
+  color: var(--paper);
+  font-size: 14px;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+  pointer-events: none;
+}
+
+.toast.shown {
+  opacity: 1;
+  transform: none;
 }
 
 #status {
@@ -114,40 +145,67 @@ input:focus-visible {
   content: '';
 }
 
-/* 주요 동작 버튼. 아이콘 옆에 영어 이름을 크게, 그 아래 한국어를 작게 쓴다. */
-.primary {
+/* 동작 버튼. 아이콘 옆에 영어 이름을 크게, 그 아래 한국어를 작게 쓴다. 주요 동작은 채우고, 나머지는 테두리만 둔다. */
+.primary,
+.secondary {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 12px;
   padding: 8px 22px 8px 16px;
   border: 0;
+  border-radius: 999px;
   background: var(--muted);
+  font: inherit;
+  cursor: pointer;
   transition: transform 120ms ease;
 }
 
-.primary .label {
+.secondary {
+  padding-block: 7px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+/* 파일 선택 칸은 보이지 않게 두고 라벨을 버튼처럼 쓰므로, 키보드 초점은 라벨에 보여 준다. */
+.secondary:has(+ input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.primary[hidden],
+.secondary[hidden] {
+  display: none;
+}
+
+.primary .label,
+.secondary .label {
   display: grid;
   justify-items: start;
   gap: 2px;
 }
 
-.primary strong {
+.primary strong,
+.secondary strong {
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
-.primary small {
+.primary small,
+.secondary small {
   font-size: 11px;
   opacity: 0.65;
 }
 
-.primary:active {
+.primary:active,
+.secondary:active {
   transform: scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primary {
+  .primary,
+  .secondary {
     transition: none;
   }
 }
@@ -216,8 +274,11 @@ input:focus-visible {
   color: inherit;
 }
 
-/* 카메라 영상은 캔버스에 그려서 보여 준다. 일부 모바일 브라우저는 display: none 인 영상의 프레임을 갱신하지 않아서, 보이지 않게만 둔다. */
-#camera {
+/*
+ * 화면에 보이지 않게 두는 요소(입력 영상, 파일 선택 칸).
+ * 일부 모바일 브라우저는 display: none 인 영상의 프레임을 갱신하지 않아서, 보이지 않게만 둔다.
+ */
+.offscreen {
   position: absolute;
   width: 1px;
   height: 1px;

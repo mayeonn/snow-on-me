@@ -1,28 +1,42 @@
 import { SnowWorld, type SnowSettings } from '../domain/world';
-import type { PersonSegmenter } from '../vision/segmenter';
 import { DEFAULT_FLAKE_OPACITY, drawScene } from './renderer';
+import type { Grid } from '../domain/grid';
+import type { Source } from './source';
 import { DEFAULT_CELL, fitStage, type Stage } from './stage';
 
 /**
- * 카메라 영상 위의 눈.
+ * 입력 영상 위의 눈.
  * 크기의 기준은 캔버스가 화면에 보이는 크기 하나다. 그 크기가 바뀌면 resize 로 다시 맞춘다.
  */
 export class Scene {
   private stage: Stage = fitStage(1, 1, DEFAULT_CELL);
   private world = new SnowWorld(this.stage.grid);
   private pixelRatio = 1;
+  /** 그릴 입력. 처음 입력이 정해지기 전에는 없다. */
+  private source: Source | null = null;
+  /** 격자가 새로 만들어지면 부른다. 새 격자로 사람을 다시 찾아야 하기 때문이다. */
+  onRegrid: () => void = () => undefined;
   /** 눈송이 진하기(0~1). 그리기에만 쓰는 값이라 눈 설정과 따로 둔다. */
   flakeOpacity = DEFAULT_FLAKE_OPACITY;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly context: CanvasRenderingContext2D,
-    private readonly video: HTMLVideoElement,
   ) {}
+
+  /** 입력을 바꾼다. 다른 장면이 되므로 쌓인 눈은 지운다. */
+  use(source: Source): void {
+    this.source = source;
+    this.world = new SnowWorld(this.stage.grid, Math.random, this.world.settings);
+  }
 
   /** 슬라이더가 바꾸는 눈 설정 */
   get settings(): SnowSettings {
     return this.world.settings;
+  }
+
+  get grid(): Grid {
+    return this.stage.grid;
   }
 
   get cell(): number {
@@ -46,22 +60,20 @@ export class Scene {
     this.world.shake();
   }
 
-  /** 새 카메라 프레임에서 사람을 찾아 눈에 반영한다. */
-  sense(segmenter: PersonSegmenter, timestamp: number): void {
-    const { video } = this;
-    const frame = { source: video, width: video.videoWidth, height: video.videoHeight };
-    const confidence = segmenter.measure(frame, this.stage.grid, timestamp);
-    if (confidence !== null) this.world.sense(confidence);
+  /** 칸마다 사람일 신뢰도를 눈에 반영한다. */
+  sense(confidence: ArrayLike<number>): void {
+    this.world.sense(confidence);
   }
 
   /** dt 초만큼 눈을 움직이고 그린다. */
   draw(dt: number): void {
+    if (this.source === null) return;
     this.world.step(dt);
     const ratio = this.pixelRatio;
     this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawScene(this.context, this.video, this.world, {
+    drawScene(this.context, this.source.image, this.world, {
       stage: this.stage,
-      mirrored: true,
+      mirrored: this.source.mirrored,
       flakeOpacity: this.flakeOpacity,
     });
   }
@@ -72,5 +84,6 @@ export class Scene {
     this.stage = next;
     if (next.grid.cols === grid.cols && next.grid.rows === grid.rows) return;
     this.world = new SnowWorld(next.grid, Math.random, this.world.settings);
+    this.onRegrid();
   }
 }
