@@ -3,14 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Snow on Me</title>
+    <title>snow on me</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="snow on me" />
   </head>
   <body>
     <main class="page">
       <header>
-        <h1 lang="en">Snow on Me</h1>
+        <h1 lang="en">snow on me</h1>
         <div class="header-actions">
-          <button type="button" id="share-link" class="round" aria-label="링크 공유">
+          <button
+            type="button"
+            id="share-link"
+            class="round"
+            aria-label="링크 공유"
+            title="링크 공유"
+          >
             <svg
               viewBox="0 0 24 24"
               width="16"
@@ -27,10 +36,10 @@
           </button>
           <button
             type="button"
-            id="help-button"
             class="round"
             popovertarget="help"
             aria-label="도움말"
+            title="도움말"
           >
             ?
           </button>
@@ -44,6 +53,7 @@
           id="flip-camera"
           class="overlay"
           aria-label="전면·후면 카메라 바꾸기"
+          title="전면·후면 카메라 바꾸기"
           hidden
         >
           <svg
@@ -200,19 +210,58 @@
       <a href="https://github.com/mayeonn/snow-on-me" lang="en">GitHub</a>
     </footer>
 
-    <div id="help" class="sheet" popover>
+    <div id="help" class="sheet" popover role="dialog" aria-labelledby="help-title">
+      <div class="sheet-header">
+        <h2 id="help-title">
+          <span lang="en">How to use</span>
+          <small>사용법</small>
+        </h2>
+        <button
+          type="button"
+          class="round"
+          popovertarget="help"
+          popovertargetaction="hide"
+          aria-label="닫기"
+          title="닫기"
+          autofocus
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <ul>
-        <li>카메라 앞에 서면 눈이 내려 쌓여요.</li>
-        <li>움직이면 쌓인 눈이 떨어져요.</li>
+        <li>카메라 앞에 서면 눈이 내려 몸 위에 쌓여요. 움직이면 쌓인 눈이 떨어져요.</li>
         <li>
-          화면 아래 가운데의 녹화 버튼을 누르면 녹화를 시작하고, 다시 누르면 멈춰요. 녹화는 최대
-          60초예요.
+          녹화 버튼(화면 아래 가운데의 빨간 원)으로 녹화를 시작하고 멈춰요. 녹화는 최대 60초예요.
         </li>
+        <li><strong lang="en">Shake off</strong>를 누르면 쌓인 눈을 한 번에 털어요.</li>
         <li>
-          폰이나 태블릿은 기기를 돌리면 가로·세로로 찍을 수 있어요. 화면 자동 회전이 켜져 있어야
-          해요.
+          <strong lang="en">Open</strong>으로 영상이나 사진을 열면 그 위에 눈이 내려요.
+          <strong lang="en">Camera</strong>를 누르면 카메라로 돌아와요.
         </li>
-        <li>슬라이더로 눈 양과 블록 크기를 바꿀 수 있어요.</li>
+        <li>폰이나 태블릿은 화면 자동 회전을 켜고 돌리면 가로로도 찍을 수 있어요.</li>
+        <li>
+          슬라이더로 눈을 바꿔요.
+          <ul>
+            <li><span lang="en">Snowfall</span>: 내리는 눈의 양</li>
+            <li><span lang="en">Block size</span>: 쌓이는 눈 블록의 크기</li>
+            <li><span lang="en">Stickiness</span>: 눈이 몸에 달라붙는 정도</li>
+            <li><span lang="en">Melt</span>: 쌓인 눈이 녹는 속도</li>
+            <li><span lang="en">Flake opacity</span>: 내리는 눈송이의 진하기</li>
+          </ul>
+        </li>
+        <li>2분 동안 아무것도 누르지 않으면 카메라가 꺼져요. 화면을 누르면 다시 켜져요.</li>
+        <li>오른쪽 위 공유 버튼으로 이 페이지 주소를 보낼 수 있어요.</li>
         <li>영상은 기기 안에서만 처리하고, 어디에도 보내지 않아요.</li>
       </ul>
       <p class="links">

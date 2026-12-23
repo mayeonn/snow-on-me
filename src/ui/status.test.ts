@@ -4,6 +4,7 @@ import {
   awaitsHint,
   describe as describeView,
   failureText,
+  StatusBoard,
   type InputState,
   type ModelState,
 } from './status';
@@ -132,5 +133,40 @@ group('카메라를 못 쓴 이유', () => {
     expect(failureText('denied', false)).toBe(
       '카메라 권한이 없어요. 브라우저 설정에서 카메라를 허용한 뒤 Camera를 눌러 주세요.',
     );
+  });
+});
+
+/** 상태 줄 요소와, 띄운 안내를 기록하는 토스트 */
+function board(): { board: StatusBoard; shown: string[] } {
+  const shown: string[] = [];
+  const toast = {
+    showing: false,
+    show: (text: string) => {
+      shown.push(text);
+      return () => undefined;
+    },
+  };
+  const elements = {
+    line: { toggleAttribute: () => true },
+    text: { textContent: '' },
+    retry: { hidden: false },
+  };
+  return { board: new StatusBoard(elements, toast), shown };
+}
+
+group('힌트를 미룰 때', () => {
+  it('미루는 동안에는 띄울 때가 되어도 기다렸다가, 그만 미루면 띄운다', () => {
+    const { board: b, shown } = board();
+    let hints = 0;
+    b.addEventListener('hint', () => {
+      hints += 1;
+    });
+    b.holdHints(true);
+    b.setInput({ kind: 'camera', paused: false });
+    b.setModel({ kind: 'ready' });
+    expect(shown).toEqual([]);
+    b.holdHints(false);
+    expect(shown).toEqual(['움직여 보세요. 쌓인 눈이 떨어져요.']);
+    expect(hints).toBe(1);
   });
 });

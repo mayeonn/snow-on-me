@@ -46,11 +46,6 @@ export class FlipButton extends EventTarget {
     this.restoreFocus(target);
   }
 
-  /** node 가 이 버튼(이나 그 안)인지 */
-  contains(node: Node): boolean {
-    return this.button.contains(node);
-  }
-
   /** 반대쪽 카메라가 없다. 다음에 카메라가 올라와도 보이지 않는다. */
   forgetOtherSide(): void {
     this.noOtherSide = true;

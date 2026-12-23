@@ -27,10 +27,10 @@ const ACTIVATION_KEYS: ReadonlySet<string> = new Set(['Enter', ' ']);
  * 조작이 controls 중 하나를 누르는 것인지. origin 은 누른 곳(키면 초점이 있던 곳), key 는 누른 키(누르기면 null)다.
  * 누르기는 그 안을 눌렀으면, 키는 그 안에 초점이 있고 누르는 키(Enter, 스페이스)일 때만 누르는 것이다.
  */
-export function pressesControl(
-  origin: Node | null,
+export function pressesControl<T>(
+  origin: T | null,
   key: string | null,
-  controls: readonly Pick<Node, 'contains'>[],
+  controls: readonly { contains(node: T): boolean }[],
 ): boolean {
   if (origin === null) return false;
   if (key !== null && !ACTIVATION_KEYS.has(key)) return false;
@@ -58,6 +58,8 @@ export interface InputParts {
 export interface InputElements {
   readonly file: HTMLInputElement;
   readonly cameraButton: HTMLButtonElement;
+  /** 카메라가 화면에 올라 Camera 버튼이 숨을 때, 그 버튼에 있던 키보드 초점을 옮길 곳 */
+  readonly cameraFocusFallback: HTMLElement;
 }
 
 /**
@@ -158,12 +160,13 @@ export class Inputs extends EventTarget {
   }
 
   /**
-   * Open, Camera, 전환 버튼은 각자의 계기로만 센다. 그 버튼을 누르는 것(누르기, Enter, 스페이스)은 조작으로 다시 세지 않는다.
+   * Open, Camera 버튼은 각자의 계기로만 센다. 그 버튼을 누르는 것(누르기, Enter, 스페이스)은 조작으로 다시 세지 않는다.
    * 초점이 그 버튼에 있어도 다른 키(Tab, 방향키)는 조작이다.
+   * 전환 버튼은 거르지 않는다. 켜짐에서만 보이고, 켜짐에서 조작은 타이머를 다시 세는 일만 하기 때문이다.
    */
   private pressesCameraControl({ origin, key }: InteractEvent): boolean {
     const { file, cameraButton } = this.elements;
-    const controls = [file, cameraButton, ...(file.labels ?? []), this.flip];
+    const controls = [file, cameraButton, ...(file.labels ?? [])];
     return pressesControl(origin instanceof Node ? origin : null, key, controls);
   }
 
@@ -292,13 +295,18 @@ export class Inputs extends EventTarget {
     }
     this.player.play(source);
     this.dispatchEvent(new Event('replaced'));
-    this.setShown(input);
     const onCamera = input.kind === 'camera';
-    this.elements.cameraButton.hidden = onCamera;
+    const { cameraButton, cameraFocusFallback } = this.elements;
+    // 숨기면 초점을 잃으므로, 숨기기 전에 거기 있었는지 본다.
+    const focused = document.activeElement === cameraButton;
+    cameraButton.hidden = onCamera;
+    if (onCamera && focused) cameraFocusFallback.focus();
     if (!onCamera) {
       // 전환 버튼에 있던 키보드 초점은, 그 버튼이 다시 보이지 않으므로 방금 보인 Camera 버튼으로 옮긴다.
       this.flip.leave(this.elements.cameraButton);
     }
+    // Camera 버튼과 그 초점을 정리한 뒤에 알린다. 지켜보는 쪽(도움말 창 띄우기 등)이 숨기기 직전의 버튼을 보지 않게 한다.
+    this.setShown(input);
     return true;
   }
 

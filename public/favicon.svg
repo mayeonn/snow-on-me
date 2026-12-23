@@ -1,0 +1,10 @@
+<!-- 탭 아이콘. index.html 의 눈 털기(Shake off) 아이콘과 같은 눈송이를 눈 색(--snow-blue)으로 그린다. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path
+    d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"
+    fill="none"
+    stroke="#3a8fd4"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+</svg>

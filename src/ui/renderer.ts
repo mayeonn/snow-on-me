@@ -10,7 +10,7 @@ const FLAKE_RANGE = 1.8;
 /** 쌓인 눈의 투명도 단계 수 */
 const ALPHA_LEVELS = 10;
 /** 눈송이 진하기의 기본값(0~1) */
-export const DEFAULT_FLAKE_OPACITY = 0.9;
+export const DEFAULT_FLAKE_OPACITY = 0.8;
 
 /** 한 프레임을 그린다. mirrored 면 거울처럼 좌우를 뒤집는다. */
 export function drawScene(

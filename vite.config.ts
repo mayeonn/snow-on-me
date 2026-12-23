@@ -53,6 +53,8 @@ function thirdPartyNotices(): Plugin {
 
 export default defineConfig({
   plugins: [askingText(), thirdPartyNotices()],
+  // 화면 배치 경계를 @custom-media 로 한 번만 정의하고 이름으로 쓰기 위해 Lightning CSS 로 CSS 를 처리한다.
+  css: { transformer: 'lightningcss', lightningcss: { drafts: { customMedia: true } } },
   // 개발 서버는 스타일을 인라인으로 넣어서 이 헤더를 쓰면 화면이 깨진다. 빌드 결과를 띄우는 preview 에만 쓴다.
   preview: { headers: securityHeaders },
   test: {

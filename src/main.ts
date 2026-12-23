@@ -2,11 +2,13 @@ import './ui/style.css';
 import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
+import { deviceStore, HelpGuide } from './ui/help-guide';
+import { chainRotateTip } from './ui/rotate-tip';
 import { FlipButton } from './ui/flip-button';
 import { IDLE_MS, IdleWatch } from './ui/idle';
-import { showHelpHint } from './ui/help-hint';
 import { Inputs } from './ui/inputs';
 import { ModelLoader } from './ui/model';
+import { canTurnToLandscape } from './ui/orientation';
 import { Player } from './ui/player';
 import { RecordButton } from './ui/record-button';
 import { Scene } from './ui/scene';
@@ -22,7 +24,6 @@ if (context === null) throw new Error('캔버스를 만들 수 없습니다.');
 // 권한 안내 문구는 index.html 의 첫 화면에 이미 있다. 권한을 묻기 전에 그려져 있도록 하기 위해서다.
 const toast = new Toast(find(document, 'toast', HTMLElement));
 listenShareLink(find(document, 'share-link', HTMLButtonElement), toast);
-showHelpHint(find(document, 'help-button', HTMLButtonElement), find(document, 'help', HTMLElement));
 const retry = find(document, 'retry', HTMLButtonElement);
 const board = new StatusBoard(
   {
@@ -32,6 +33,13 @@ const board = new StatusBoard(
   },
   toast,
 );
+// 처음 온 기기라면 도움말을 띄우기 전부터 안내 토스트를 미뤄야 하므로, 입력과 모델보다 먼저 만든다.
+const helpGuide = new HelpGuide({
+  help: find(document, 'help', HTMLElement),
+  hints: board,
+  store: deviceStore(),
+});
+if (helpGuide.first) chainRotateTip(board, toast, canTurnToLandscape);
 const loader = new ModelLoader(board);
 retry.addEventListener('click', () => {
   loader.retry();
@@ -61,8 +69,13 @@ const inputs = new Inputs(
   {
     file: find(document, 'file', HTMLInputElement),
     cameraButton,
+    cameraFocusFallback: recordButton,
   },
 );
+// 보이는 입력이 바뀔 때마다 알린다. 카메라 권한을 정했는지는 helpGuide 가 판단한다.
+inputs.addEventListener('shown', () => {
+  helpGuide.welcome(inputs.shown);
+});
 inputs.start();
 
 const sheet = new CaptureSheet({

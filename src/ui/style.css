@@ -1,25 +1,62 @@
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
+/*
+ * 화면 배치의 경계. 미디어 쿼리는 경계값을 직접 쓰지 않고 이 이름으로만 쓴다. 빌드 때 Lightning CSS 가 풀어 쓴다.
+ * 높이 600px 이하의 가로 화면은 가로로 든 폰으로 본다.
+ */
+@custom-media --tablet-up (width >= 768px);
+/* 가로로 든 폰처럼 높이가 낮은 화면. 촬영 화면 옆에 상태 줄과 버튼을 두고 슬라이더는 아래에 둔다. */
+@custom-media --short-landscape (orientation: landscape) and (height <= 600px);
+/* 넓은 화면(가로로 둔 데스크톱·태블릿)과 세로로 든 태블릿. 촬영 화면 옆 열에 상태 줄, 버튼, 슬라이더를 모두 둔다. */
+@custom-media --wide (orientation: landscape) and (width >= 1024px) and (height > 600px),
+  (orientation: portrait) and (width >= 768px);
+/* 도움말 창을 가운데 띄우는 화면(태블릿, 데스크톱). 높이가 낮은 화면은 폰으로 보고 아래에서 올린다. */
+@custom-media --centered-sheet (width >= 768px) and (height > 600px);
+
 :root {
   --ink: #000;
   --paper: #fff;
   --muted: #f0f0f0;
   --line: #d9d9d9;
+  /* 슬라이더의 빈 트랙. 범위를 보여 주는 유일한 표시라 흰 바탕과 3:1 이상 대비를 둔다. */
+  --track: #949494;
   --record: #cc2f35;
-  /* 눈을 나타내는 하늘색. 눈 털기 아이콘에만 쓴다. */
+  /* 눈을 나타내는 하늘색. 눈 털기 아이콘과 탭 아이콘에만 쓴다. 바꾸면 public/favicon.svg 와 public/apple-touch-icon.png 도 함께 바꾼다. */
   --snow-blue: #3a8fd4;
-  /* 화면, 버튼, 슬라이더 사이의 간격. 세 덩어리가 같은 간격으로 떨어져 보이게 한 값만 쓴다. */
-  --space: 24px;
+  /*
+   * 간격은 세 단계만 쓴다. 큰 덩어리(제목, 화면, 버튼 줄, 슬라이더) 사이는 l,
+   * 덩어리 안의 묶음(원형 버튼끼리, 슬라이더끼리) 사이는 m, 붙어 있는 것(버튼끼리, 글과 버튼) 사이는 s.
+   */
+  --space-l: 24px;
+  --space-m: 16px;
+  --space-s: 8px;
   /*
    * 캔버스가 차지할 수 있는 최대 높이. 아래 도구 줄이 한 화면에 함께 보이게 남긴다.
    * 주소창이 접혔다 펴져도 변하지 않는 svh 를 쓴다. 높이가 바뀌면 격자가 다시 만들어져 쌓인 눈이 지워지기 때문이다.
    */
   --stage-max-height: calc(100svh - 220px);
+  /* 제목 줄의 높이. 제목과 원형 버튼 중 큰 쪽이 정한다. */
+  --header-height: max(var(--round-size), calc(var(--title-size) * var(--title-line-height)));
+  /* 촬영 화면 옆에 열을 두는 배치에서 촬영 화면이 차지할 수 있는 최대 높이. 제목 줄 아래를 다 쓴다. */
+  --beside-stage-max-height: calc(
+    100svh - 2 * var(--page-padding) - var(--header-height) - var(--space-l)
+  );
   --page-padding: clamp(16px, 3vw, 32px);
+  /* 슬라이더 손잡이의 지름과 트랙의 두께 */
+  --thumb-size: 16px;
+  --track-size: 4px;
   /* 도움말 버튼처럼 작은 원형 버튼의 지름 */
   --round-size: 32px;
   --page-max-width: 1200px;
-  --title-size: clamp(32px, 6vw, 64px);
+  /* 화면 배치. screen.ts 가 읽어 기본값(눈 양)을 정한다. 넓은 화면 배치에서는 wide 다. */
+  --layout: narrow;
+  /* 촬영 화면 오른쪽에 두는 열의 최소 너비. 넓은 화면(상태 줄, 버튼, 슬라이더)의 값이다. */
+  --side-width: 300px;
+  /* 폰에서도 제목이 작아 보이지 않게 최소 크기를 둔다. 가장 좁은 폰(320px)에서도 원형 버튼 두 개와 한 줄에 들어가는 크기다. */
+  --title-size: clamp(36px, 12vw, 64px);
+  /* 영어 이름 아래의 작은 한국어(버튼, 슬라이더) */
+  --sub-size: 12px;
+  --sub-opacity: 0.6;
   --title-line-height: 0.95;
 
   color: var(--ink);
@@ -34,10 +71,10 @@ body {
 
 .page {
   display: grid;
-  gap: var(--space);
+  gap: var(--space-l);
   max-width: var(--page-max-width);
   margin: 0 auto;
-  padding: var(--page-padding);
+  padding: var(--page-padding) var(--page-padding) var(--space-l);
 }
 
 header {
@@ -62,6 +99,7 @@ h1 {
   --ratio: 16 / 9;
 
   position: relative;
+  /* 보통은 폭을 다 채운다. 키가 작은 폰처럼 높이에 맞춰 폭보다 좁아지면 가운데에 두어 양옆을 같게 비운다. */
   justify-self: center;
   width: min(100%, calc(var(--stage-max-height) * var(--ratio)));
   aspect-ratio: var(--ratio);
@@ -203,7 +241,7 @@ h1 {
   box-shadow: 0 0 0 5px var(--ink);
 }
 
-@media (min-width: 768px) {
+@media (--tablet-up) {
   .record {
     bottom: 16px;
     min-width: 52px;
@@ -253,7 +291,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-s);
 }
 
 /*
@@ -270,9 +308,15 @@ h1 {
   }
 }
 
-/* 어두운 바탕 위라 닫기와 파일로 받기도 흰 바탕을 둔다. */
-.capture-actions .secondary {
+/* 어두운 바탕 위에서는 주요 동작(저장)만 흰 바탕으로 채우고, 닫기와 파일로 받기는 흰 테두리만 둔다. */
+.capture-actions .primary {
   background: var(--paper);
+  color: var(--ink);
+}
+
+.capture-actions .secondary {
+  border-color: rgb(255 255 255 / 60%);
+  color: var(--paper);
 }
 
 /* 검정 바탕에서도 초점이 보이게 녹화 버튼과 같은 흰 테두리를 쓴다. */
@@ -285,10 +329,22 @@ h1 {
 #status {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-s);
   align-items: baseline;
-  min-height: 1.5em;
   font-size: 14px;
+}
+
+/*
+ * 알릴 것이 없으면 status.ts 가 상태 줄에 data-empty 를 단다. 그때는 자리를 비운다. 비워 두지 않으면 화면과 버튼 줄 사이만 간격이 두 배로 벌어진다.
+ * display: none 대신 화면에서만 빼서, 안내 영역(role="status")이 접근성 트리에 남아 다음 안내를 읽게 한다.
+ */
+#status[data-empty] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 #status-text {
@@ -297,7 +353,7 @@ h1 {
 
 .controls {
   display: grid;
-  gap: var(--space);
+  gap: var(--space-l);
 }
 
 .controls[hidden] {
@@ -307,7 +363,7 @@ h1 {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-s);
 }
 
 button {
@@ -340,39 +396,7 @@ input:focus-visible {
 /* 제목 오른쪽의 원형 버튼들(링크 공유, 도움말) */
 .header-actions {
   display: flex;
-  gap: 16px;
-}
-
-/*
- * 도움말을 아직 열어 보지 않았을 때, 몇 초마다 버튼을 살짝 흔들어 눈길을 끈다.
- * transform 만 움직여 다시 그리지 않는다. 움직임 줄이기 설정에서는 움직이지 않는다.
- */
-.round.hint {
-  animation: help-nudge 3s ease-in-out infinite;
-}
-
-@keyframes help-nudge {
-  0%,
-  80%,
-  100% {
-    transform: rotate(0);
-  }
-
-  84% {
-    transform: rotate(-14deg);
-  }
-
-  88% {
-    transform: rotate(12deg);
-  }
-
-  92% {
-    transform: rotate(-8deg);
-  }
-
-  96% {
-    transform: rotate(4deg);
-  }
+  gap: var(--space-m);
 }
 
 /* 보이는 원은 작게 두되, 누르는 범위는 손가락 크기(44px)를 유지한다. */
@@ -431,8 +455,8 @@ input:focus-visible {
 
 .primary small,
 .secondary small {
-  font-size: 11px;
-  opacity: 0.65;
+  font-size: var(--sub-size);
+  opacity: var(--sub-opacity);
 }
 
 .primary:active,
@@ -441,28 +465,63 @@ input:focus-visible {
 }
 
 /*
- * 가로로 든 폰처럼 화면 높이가 낮을 때. 촬영 화면이 화면 높이를 거의 다 쓰게 한다.
- * 맨 위에 제목과 링크 공유·도움말 버튼, 그 아래 왼쪽에 촬영 화면과 오른쪽에 상태 줄과 버튼, 그 아래에 슬라이더를 둔다.
+ * 촬영 화면 옆에 열을 두는 두 배치의 공통 규칙. 아래 두 미디어 쿼리(높이가 낮은 화면, 넓은 화면)를 합친 것이다.
+ * - 촬영 화면은 제목 줄 아래 높이를 다 쓰고, 제목과 같은 왼쪽 선에 맞춘다. 첫 열의 너비는 촬영 화면이 정한다.
+ *   캔버스 크기에 끌려가지 않게 너비를 화면 크기로만 계산하고, 오른쪽 열(--side-width)과 간격을 남긴다.
+ * - 촬영 화면 너비는 페이지 내용 너비(cqw) 기준으로 잰다. 스크롤바와 최대 너비가 이미 빠진 값이다.
+ * - 상태 줄은 알릴 것이 없으면 자리를 빼므로, 행 사이 간격 대신 각자의 아래 여백으로 띄운다.
+ *   행 간격을 쓰면 빈 상태 줄 행에도 간격이 붙어 버튼 줄이 촬영 화면보다 아래에서 시작한다.
  */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (--short-landscape), (--wide) {
   :root {
-    --space: 12px;
-    --page-padding: 12px;
-    /* 세로로 들었을 때와 같은 크기. 세로 화면의 너비가 곧 가로 화면의 높이라 vw 대신 vh 로 잰다. */
-    --title-size: clamp(32px, 6vh, 64px);
-    /* 제목 줄의 높이. 제목과 원형 버튼 중 큰 쪽이 정한다. */
-    --header-height: max(var(--round-size), calc(var(--title-size) * var(--title-line-height)));
-    /* 오른쪽 열(상태 줄과 버튼)의 최소 너비 */
-    --side-min: 12em;
-    --stage-max-height: calc(
-      100svh - 2 * var(--page-padding) - var(--header-height) - var(--space)
+    --stage-max-height: var(--beside-stage-max-height);
+  }
+
+  .page {
+    container-type: inline-size;
+    grid-template-columns: auto minmax(var(--side-width), 1fr);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  header {
+    grid-area: header;
+    margin-bottom: var(--space-l);
+  }
+
+  .viewer {
+    grid-area: viewer;
+    justify-self: start;
+    width: min(
+      calc(var(--stage-max-height) * var(--ratio)),
+      calc(100cqw - var(--side-width) - var(--space-l))
     );
   }
 
-  /* 촬영 화면 너비를 페이지 내용 너비(cqw) 기준으로 잰다. 스크롤바와 최대 너비가 이미 빠진 값이다. */
+  #status {
+    grid-area: status;
+  }
+
+  #status:not([data-empty]) {
+    margin-bottom: var(--space-m);
+  }
+}
+
+/*
+ * 가로로 든 폰처럼 화면 높이가 낮을 때. 촬영 화면이 화면 높이를 거의 다 쓰게 한다.
+ * 맨 위에 제목과 링크 공유·도움말 버튼, 그 아래 왼쪽에 촬영 화면과 오른쪽에 상태 줄과 버튼, 그 아래에 슬라이더를 둔다.
+ */
+@media (--short-landscape) {
+  :root {
+    --space-l: 12px;
+    --page-padding: 12px;
+    /* 세로로 들었을 때와 같은 크기. 세로 화면의 너비가 곧 가로 화면의 높이라 vw 대신 vh 로 잰다. */
+    --title-size: clamp(36px, 12vh, 64px);
+    /* 오른쪽 열(상태 줄과 버튼)은 슬라이더가 없어 좁다. */
+    --side-width: 12em;
+  }
+
   .page {
-    container-type: inline-size;
-    grid-template-columns: auto minmax(var(--side-min), 1fr);
     grid-template-areas:
       'header header'
       'viewer status'
@@ -470,28 +529,6 @@ input:focus-visible {
       'viewer .'
       'sliders sliders';
     grid-template-rows: auto auto auto 1fr auto;
-    align-items: start;
-  }
-
-  header {
-    grid-area: header;
-  }
-
-  /*
-   * 첫 열의 너비는 촬영 화면이 정한다. 캔버스 크기에 끌려가지 않게 너비를 화면 크기로만 계산하고,
-   * 오른쪽 열(최소 --side-min)과 간격을 남긴다.
-   */
-  .viewer {
-    grid-area: viewer;
-    justify-self: start;
-    width: min(
-      calc(var(--stage-max-height) * var(--ratio)),
-      calc(100cqw - var(--side-min) - var(--space))
-    );
-  }
-
-  #status {
-    grid-area: status;
   }
 
   /* 버튼 줄과 슬라이더를 페이지 격자에 바로 놓는다. 숨긴 동안은 [hidden] 규칙이 이긴다. */
@@ -505,14 +542,39 @@ input:focus-visible {
 
   .sliders {
     grid-area: sliders;
+    margin-top: var(--space-l);
+  }
+}
+
+/*
+ * 넓은 화면(가로로 둔 데스크톱·태블릿)과 세로로 든 태블릿. 촬영 화면 오른쪽 열에 상태 줄, 버튼, 슬라이더를 모두 두어
+ * 스크롤하지 않고 조절하면서 화면을 본다.
+ */
+@media (--wide) {
+  :root {
+    --layout: wide;
+  }
+
+  .page {
+    grid-template-areas:
+      'header header'
+      'viewer status'
+      'viewer controls'
+      'viewer .';
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  .controls {
+    grid-area: controls;
+  }
+
+  /* 오른쪽 열은 좁으므로 슬라이더를 한 줄에 하나씩 둔다. */
+  .sliders {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .round.hint {
-    animation: none;
-  }
-
   .primary,
   .secondary,
   .record::before {
@@ -520,18 +582,53 @@ input:focus-visible {
   }
 }
 
-/* 도움말은 화면 아래에서 올라오는 판. 바깥을 누르면 닫힌다. */
+/* 도움말은 폰에서는 화면 아래에서 올라오는 판, 태블릿과 데스크톱에서는 가운데 뜨는 창. 닫기 버튼이나 바깥을 누르면 닫힌다. */
 .sheet {
   inset: auto 0 0;
   width: min(100%, 560px);
-  max-height: 70dvh;
+  max-height: 80dvh;
   margin: 0 auto;
-  padding: 24px;
+  padding: var(--space-l);
+  overflow-y: auto;
   border: 1px solid var(--ink);
   border-bottom: 0;
+  /* 한국어 문장이 낱말 가운데서 꺾이지 않게 한다. */
+  word-break: keep-all;
   background: var(--paper);
   color: var(--ink);
   box-sizing: border-box;
+}
+
+@media (--centered-sheet) {
+  .sheet {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+    border-bottom: 1px solid var(--ink);
+  }
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+  margin-bottom: var(--space-m);
+}
+
+.sheet-header h2 {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.sheet-header small {
+  font-size: var(--sub-size);
+  font-weight: 400;
+  opacity: var(--sub-opacity);
 }
 
 .sheet::backdrop {
@@ -541,13 +638,13 @@ input:focus-visible {
 .sliders {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: 16px 32px;
+  gap: var(--space-m) var(--space-l);
 }
 
 .sliders label {
   display: grid;
   grid-template-columns: 1fr auto;
-  column-gap: 8px;
+  column-gap: var(--space-s);
 }
 
 .sliders span {
@@ -557,14 +654,94 @@ input:focus-visible {
 
 .sliders small {
   grid-column: 1 / -1;
-  font-size: 12px;
-  opacity: 0.6;
+  font-size: var(--sub-size);
+  opacity: var(--sub-opacity);
 }
 
+/*
+ * 슬라이더는 기기마다 모양이 다르지 않게 직접 그린다. 가는 회색 트랙을 지금 값까지(--fill, controls.ts) 검정으로 채우고,
+ * 검정 테두리의 흰 손잡이를 둔다. 보이는 트랙은 가늘어도 누르는 범위는 손가락 크기(44px)다.
+ * 채우는 끝은 손잡이 가운데다. 손잡이는 트랙 안에서 양 끝 반지름만큼 덜 움직이므로 그만큼 빼고 잰다.
+ */
 .sliders input {
+  --fill-end: calc(var(--thumb-size) / 2 + var(--fill, 0) * (100% - var(--thumb-size)));
+
   grid-column: 1 / -1;
   width: 100%;
-  accent-color: var(--ink);
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.sliders input::-webkit-slider-runnable-track {
+  height: var(--track-size);
+  border-radius: var(--track-size);
+  background: linear-gradient(to right, var(--ink) var(--fill-end), var(--track) 0);
+}
+
+.sliders input::-moz-range-track {
+  height: var(--track-size);
+  border-radius: var(--track-size);
+  background: linear-gradient(to right, var(--ink) var(--fill-end), var(--track) 0);
+}
+
+.sliders input::-webkit-slider-thumb {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  /* 트랙 가운데에 손잡이 가운데를 맞춘다. */
+  margin-top: calc((var(--track-size) - var(--thumb-size)) / 2);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-sizing: border-box;
+  appearance: none;
+}
+
+.sliders input::-moz-range-thumb {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+/*
+ * 키보드 초점은 누르는 범위 전체가 아니라 손잡이에 고리로 보여 준다.
+ * 손잡이의 outline 은 브라우저마다 그리지 않기도 해서 box-shadow 로 그린다.
+ * 고대비 모드는 box-shadow 를 지우므로, 투명 outline(고대비에서는 보이는 색으로 바뀐다)을 함께 둔다.
+ */
+.sliders input:focus-visible {
+  outline: none;
+}
+
+.sliders input:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.sliders input:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+/* 고대비(강제 색) 모드에서는 그라디언트가 지워져 트랙이 보이지 않으므로, 테두리로 트랙을 그린다. */
+@media (forced-colors: active) {
+  .sliders input::-webkit-slider-runnable-track {
+    border: 1px solid CanvasText;
+  }
+
+  .sliders input::-moz-range-track {
+    border: 1px solid CanvasText;
+  }
 }
 
 #help ul {
@@ -578,11 +755,14 @@ input:focus-visible {
   color: var(--snow-blue);
 }
 
-/* 페이지 맨 아래 한 줄. 페이지 내용(.page)과 같은 너비로 맞추고, 보조 기술이 페이지 하단으로 알아보게 main 밖에 둔다. */
+/*
+ * 페이지 맨 아래 한 줄. 페이지 내용(.page)과 같은 너비로 맞추고, 보조 기술이 페이지 하단으로 알아보게 main 밖에 둔다.
+ * 위 덩어리와는 큰 간격(페이지 아래 여백), 구분선과 링크 사이는 중간 간격을 둔다.
+ */
 .site-footer {
   width: min(calc(100% - 2 * var(--page-padding)), var(--page-max-width));
   margin: 0 auto;
-  padding: 8px 0 var(--page-padding);
+  padding: var(--space-m) 0 var(--page-padding);
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
@@ -593,8 +773,8 @@ input:focus-visible {
 
 .links {
   display: flex;
-  gap: 16px;
-  margin: 16px 0 0;
+  gap: var(--space-m);
+  margin: var(--space-m) 0 0;
   font-size: 13px;
 }
 

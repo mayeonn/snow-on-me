@@ -1,3 +1,4 @@
+import { CELL_STEP, MAX_CELL, MIN_CELL } from './defaults';
 import type { Scene } from './scene';
 
 interface Slider {
@@ -26,14 +27,16 @@ const SLIDERS: readonly Slider[] = [
     step: 0.1,
     format: (v) => `${v.toFixed(1)}×`,
     get: (scene) => scene.settings.density,
-    set: (scene, v) => (scene.settings.density = v),
+    set: (scene, v) => {
+      scene.setDensity(v);
+    },
   },
   {
     name: 'Block size',
     hint: '블록 크기',
-    min: 4,
-    max: 16,
-    step: 2,
+    min: MIN_CELL,
+    max: MAX_CELL,
+    step: CELL_STEP,
     format: (v) => `${String(v)}px`,
     get: (scene) => scene.cell,
     set: (scene, v) => {
@@ -80,9 +83,13 @@ function text(tag: 'span' | 'small' | 'output', content: string): HTMLElement {
 
 /**
  * 슬라이더 하나. 보조 기술에는 이름과 한국어 설명을 이름으로, 화면에 보이는 값("20%")을 값으로 읽힌다.
- * 화면의 값 표시는 이름에 섞이지 않게 뺀다.
+ * 화면의 값 표시는 이름에 섞이지 않게 뺀다. 돌려준 sync 는 장면의 값을 다시 읽어 표시를 맞춘다.
  */
-function createSlider(slider: Slider, scene: Scene, index: number): HTMLLabelElement {
+function createSlider(
+  slider: Slider,
+  scene: Scene,
+  index: number,
+): { readonly label: HTMLLabelElement; readonly sync: () => void } {
   const input = document.createElement('input');
   input.type = 'range';
   input.min = String(slider.min);
@@ -101,6 +108,9 @@ function createSlider(slider: Slider, scene: Scene, index: number): HTMLLabelEle
     const formatted = slider.format(input.valueAsNumber);
     value.textContent = formatted;
     input.ariaValueText = formatted;
+    // 트랙을 지금 값까지 채운다(style.css 의 --fill).
+    const fill = (input.valueAsNumber - slider.min) / (slider.max - slider.min);
+    input.style.setProperty('--fill', String(fill));
   };
   show();
   input.addEventListener('input', () => {
@@ -109,10 +119,21 @@ function createSlider(slider: Slider, scene: Scene, index: number): HTMLLabelEle
   });
   const label = document.createElement('label');
   label.append(name, value, hint, input);
-  return label;
+  const sync = (): void => {
+    input.valueAsNumber = slider.get(scene);
+    show();
+  };
+  return { label, sync };
 }
 
-/** container 안에 장면을 조절하는 슬라이더들을 만든다. */
+/**
+ * container 안에 장면을 조절하는 슬라이더들을 만든다.
+ * 고르기 전의 기본값은 화면에 따라 바뀌므로, 바뀌면('defaultschange') 표시를 장면에 맞춘다.
+ */
 export function renderControls(container: HTMLElement, scene: Scene): void {
-  container.replaceChildren(...SLIDERS.map((slider, index) => createSlider(slider, scene, index)));
+  const sliders = SLIDERS.map((slider, index) => createSlider(slider, scene, index));
+  container.replaceChildren(...sliders.map(({ label }) => label));
+  scene.addEventListener('defaultschange', () => {
+    for (const { sync } of sliders) sync();
+  });
 }

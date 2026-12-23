@@ -144,26 +144,38 @@ export function awaitsHint(waiting: boolean, from: InputState | null, to: InputS
 }
 
 export interface StatusElements {
-  /** 상태 줄 전체. 보여 줄 문구가 없으면 숨긴다. */
-  readonly line: HTMLElement;
-  readonly text: HTMLElement;
+  /** 상태 줄 전체. 보여 줄 문구가 없으면 data-empty 를 단다(자리만 비우고 안내 영역은 남긴다. style.css 참고). */
+  readonly line: Pick<HTMLElement, 'toggleAttribute'>;
+  readonly text: Pick<HTMLElement, 'textContent'>;
   /** 누르면 할 일은 만든 쪽이 정한다. 여기서는 보일지만 정한다. */
-  readonly retry: HTMLButtonElement;
+  readonly retry: Pick<HTMLElement, 'hidden'>;
 }
 
-/** 화면의 상태 문구와 힌트. 입력과 모델은 상태만 알리고, 무엇을 보여 줄지는 여기서 정한다. */
-export class StatusBoard {
+/**
+ * 화면의 상태 문구와 힌트. 입력과 모델은 상태만 알리고, 무엇을 보여 줄지는 여기서 정한다.
+ * 힌트를 띄우면 'hint' 이벤트를 보낸다. 힌트를 미루는 동안(holdHints)은 띄울 때가 되어도 기다린다.
+ */
+export class StatusBoard extends EventTarget {
   private input: InputState | null = null;
   private model: ModelState = { kind: 'loading' };
   private asking = false;
   private note: Note | null = null;
   private waitingHint = false;
+  private hintsHeld = false;
   private closeHint: () => void = () => undefined;
 
   constructor(
     private readonly elements: StatusElements,
-    private readonly toast: Toast,
-  ) {}
+    private readonly toast: Pick<Toast, 'showing' | 'show'>,
+  ) {
+    super();
+  }
+
+  /** 힌트를 미룰지. 도움말 창처럼 화면을 가리는 것이 떠 있는 동안 미룬다. 그만 미루면 기다리던 힌트를 띄운다. */
+  holdHints(held: boolean): void {
+    this.hintsHeld = held;
+    this.render();
+  }
 
   /** 지금 보이는 입력. null 이면 보이는 입력이 없다(카메라를 끄고 마지막 화면을 멈춰 둔 동안이나, 다시 여는 동안). */
   setInput(input: InputState | null): void {
@@ -193,15 +205,18 @@ export class StatusBoard {
   }
 
   private render(): void {
-    if (this.waitingHint && this.model.kind === 'ready') {
+    if (this.waitingHint && !this.hintsHeld && this.model.kind === 'ready') {
       this.waitingHint = false;
       // 다른 안내(전환 실패 등)가 떠 있으면 그것을 덮지 않고 힌트는 건너뛴다.
-      if (!this.toast.showing) this.closeHint = this.toast.show(HINT_TEXT, HINT_MS);
+      if (!this.toast.showing) {
+        this.closeHint = this.toast.show(HINT_TEXT, HINT_MS);
+        this.dispatchEvent(new Event('hint'));
+      }
     }
     const { input, model, asking, note } = this;
     const message = describe({ input, model, asking, note });
     const { line, text, retry } = this.elements;
-    line.hidden = message === null;
+    line.toggleAttribute('data-empty', message === null);
     text.textContent = message?.text ?? '';
     retry.hidden = message?.retry !== true;
   }

@@ -35,13 +35,18 @@ function watchPixelRatio(onChange: () => void): void {
   );
 }
 
+/** 화면 배치가 넓은 화면(촬영 화면 옆에 슬라이더 열)인지. 배치는 style.css 가 정하고 --layout 으로 알린다. */
+function wideLayout(): boolean {
+  return getComputedStyle(document.documentElement).getPropertyValue('--layout').trim() === 'wide';
+}
+
 /**
  * 캔버스가 화면에 보이는 크기가 바뀔 때(회전, 창 크기, 입력 비율) 장면을 다시 맞춘다.
- * 보이는 크기는 CSS가 입력 비율로 정한다.
+ * 보이는 크기는 CSS가 입력 비율로 정한다. 화면 배치가 바뀌면 캔버스 크기도 바뀌므로 함께 알린다.
  */
 export function fitToScreen(canvas: HTMLCanvasElement, scene: Scene): void {
   const fit = (): void => {
-    scene.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio);
+    scene.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, wideLayout());
   };
   new ResizeObserver(fit).observe(canvas);
   watchPixelRatio(fit);

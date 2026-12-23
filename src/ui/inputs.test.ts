@@ -16,9 +16,9 @@ describe('카메라를 열지 못했을 때', () => {
 });
 
 describe('카메라 버튼을 누르는 조작', () => {
-  const inside = {} as Node;
-  const outside = {} as Node;
-  const button = { contains: (node: Node): boolean => node === inside };
+  const inside = { name: 'inside' };
+  const outside = { name: 'outside' };
+  const button = { contains: (node: object): boolean => node === inside };
 
   it('버튼 안을 누르면 버튼을 누른 것이다', () => {
     expect(pressesControl(inside, null, [button])).toBe(true);

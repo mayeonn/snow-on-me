@@ -11,7 +11,7 @@ export type CameraPhase = 'opening' | 'live' | 'resting' | 'picking' | 'away';
 /**
  * 카메라 상태를 바꿀 수 있는 계기.
  * - idle: 켜진 뒤 조작 없이 정한 시간이 지났다.
- * - interact: 화면이나 버튼을 눌렀거나 키를 눌렀다. Open, Camera, 전환 버튼은 각자의 계기로만 센다.
+ * - interact: 화면이나 버튼을 눌렀거나 키를 눌렀다(수정 키만 누른 것은 빼고). Open, Camera 버튼은 각자의 계기로만 센다.
  * - open: Open을 눌렀다.
  * - file-shown: 고른 파일을 화면에 올렸다.
  * - pick-ended: 파일 창을 취소했거나, 고른 파일을 열 수 없다.
