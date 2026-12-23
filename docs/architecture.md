@@ -49,7 +49,7 @@ MediaPipe는 영상은 보내지 않지만 사용 지표를 Google로 보내도�
 ## 모델과 라이선스
 
 - 모델: `src/vision/selfie_segmenter.tflite`. Google 공식 배포본(selfie segmenter, float16)을 버전 고정을 위해 레포에 둔다. SHA-256 `191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`.
-- 라이선스: Apache License 2.0([모델 카드](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square)). 레포의 파일은 이 저장소의 `selfie_segmenter.tflite`와 SHA-256이 같다. 레포의 MIT 라이선스는 이 파일에 적용되지 않으며, 라이선스 원문은 `src/vision/selfie_segmenter.LICENSE`에 둔다.
+- 라이선스: Apache License 2.0([Google 공식 모델 카드](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf)). 저장소의 파일은 [Google 공식 배포본](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite)과 SHA-256(`191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`)이 같다. 저장소의 MIT 라이선스는 이 파일에 적용되지 않으며, 라이선스 원문은 `src/vision/selfie_segmenter.LICENSE`에 둔다.
 - 모델, MediaPipe, Pretendard의 라이선스는 빌드할 때 `third-party-notices.txt`로 함께 싣는다. 목록은 `vite.config.ts`에 있다.
 
 ## 정석에서 덜어낸 것
