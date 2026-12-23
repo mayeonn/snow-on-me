@@ -1,0 +1,30 @@
+body {
+  margin: 0;
+  background: #fff;
+  color: #000;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 16px;
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  height: auto;
+  background: #000;
+}
+
+/* 카메라 영상은 캔버스에 그려서 보여 준다. 일부 모바일 브라우저는 display: none 인 영상의 프레임을 갱신하지 않아서, 보이지 않게만 둔다. */
+#camera {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

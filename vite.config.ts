@@ -1,6 +1,51 @@
+import { readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { ASKING_TEXT } from './src/ui/messages';
+
+function read(path: string): string {
+  return readFileSync(new URL(path, import.meta.url), 'utf8');
+}
+
+/** 배포 환경과 같은 보안 헤더. 기준은 vercel.json 하나다. */
+const securityHeaders = Object.fromEntries(
+  (
+    JSON.parse(read('vercel.json')) as {
+      headers: { headers: { key: string; value: string }[] }[];
+    }
+  ).headers.flatMap((rule) => rule.headers.map(({ key, value }) => [key, value])),
+);
+
+/** 스크립트가 돌기 전 첫 화면에도 권한 안내가 보이도록 index.html 에 문구를 넣는다. */
+function askingText(): Plugin {
+  return {
+    name: 'asking-text',
+    transformIndexHtml: (html) => html.replace('%ASKING_TEXT%', ASKING_TEXT),
+  };
+}
+
+/** MediaPipe(Apache 2.0)를 배포하므로, 그 라이선스와 NOTICE 를 사이트에 함께 싣는다. */
+function thirdPartyNotices(): Plugin {
+  const files = ['LICENSE', 'NOTICE'].map((name) =>
+    read(`node_modules/@mediapipe/tasks-vision/${name}`),
+  );
+  return {
+    name: 'third-party-notices',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'third-party-notices.txt',
+        source: ['@mediapipe/tasks-vision', ...files].join('\n\n'),
+      });
+    },
+  };
+}
 
 export default defineConfig({
+  plugins: [askingText(), thirdPartyNotices()],
+  // 개발 서버는 스타일을 인라인으로 넣어서 이 헤더를 쓰면 화면이 깨진다. 빌드 결과를 띄우는 preview 에만 쓴다.
+  preview: { headers: securityHeaders },
   test: {
     environment: 'node',
     coverage: {

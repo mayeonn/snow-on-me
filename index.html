@@ -6,6 +6,12 @@
     <title>눈 맞기</title>
   </head>
   <body>
-    <h1>눈 맞기</h1>
+    <main>
+      <h1>눈 맞기</h1>
+      <canvas id="stage" aria-label="눈이 쌓이는 카메라 화면"></canvas>
+      <p id="status" role="status">%ASKING_TEXT%</p>
+    </main>
+    <video id="camera" playsinline muted></video>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
