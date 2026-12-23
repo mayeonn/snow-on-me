@@ -3,12 +3,14 @@ import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
 import { FlipButton } from './ui/flip-button';
+import { showHelpHint } from './ui/help-hint';
 import { Inputs } from './ui/inputs';
 import { ModelLoader } from './ui/model';
 import { Player } from './ui/player';
 import { RecordButton } from './ui/record-button';
 import { Scene } from './ui/scene';
 import { animate, fitToScreen } from './ui/screen';
+import { listenShareLink } from './ui/share-link';
 import { StatusBoard } from './ui/status';
 import { Toast } from './ui/toast';
 
@@ -18,6 +20,8 @@ if (context === null) throw new Error('캔버스를 만들 수 없습니다.');
 
 // 권한 안내 문구는 index.html 의 첫 화면에 이미 있다. 권한을 묻기 전에 그려져 있도록 하기 위해서다.
 const toast = new Toast(find(document, 'toast', HTMLElement));
+listenShareLink(find(document, 'share-link', HTMLButtonElement), toast);
+showHelpHint(find(document, 'help-button', HTMLButtonElement), find(document, 'help', HTMLElement));
 const retry = find(document, 'retry', HTMLButtonElement);
 const board = new StatusBoard(
   {

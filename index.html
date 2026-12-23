@@ -9,7 +9,32 @@
     <main class="page">
       <header>
         <h1 lang="en">Snow on Me</h1>
-        <button type="button" class="round" popovertarget="help" aria-label="도움말">?</button>
+        <div class="header-actions">
+          <button type="button" id="share-link" class="round" aria-label="링크 공유">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v11M7.5 8.5 12 4l4.5 4.5M5 14v5h14v-5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="help-button"
+            class="round"
+            popovertarget="help"
+            aria-label="도움말"
+          >
+            ?
+          </button>
+        </div>
       </header>
 
       <div id="viewer" class="viewer">
@@ -112,7 +137,7 @@
 
       <section id="controls" class="controls" hidden>
         <div class="toolbar">
-          <button type="button" id="shake" class="primary">
+          <button type="button" id="shake" class="secondary">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
                 d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"
@@ -171,6 +196,9 @@
         <div id="sliders" class="sliders"></div>
       </section>
     </main>
+    <footer class="site-footer">
+      <a href="https://github.com/mayeonn/snow-on-me" lang="en">GitHub</a>
+    </footer>
 
     <div id="help" class="sheet" popover>
       <ul>

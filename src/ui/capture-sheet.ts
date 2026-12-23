@@ -1,3 +1,5 @@
+import { shareOr } from './share';
+
 /** 내려받기를 시작한 뒤 파일 주소를 해제하기까지 기다리는 시간(ms) */
 const REVOKE_AFTER_MS = 10_000;
 
@@ -18,8 +20,6 @@ export interface CaptureSheetElements {
 export class CaptureSheet {
   private file: File | null = null;
   private url = '';
-  /** 공유 시트가 떠 있는 동안 저장을 다시 누르면 공유가 실패하므로 받지 않는다. */
-  private saving = false;
 
   constructor(private readonly elements: CaptureSheetElements) {
     elements.save.addEventListener('click', () => {
@@ -46,10 +46,11 @@ export class CaptureSheet {
   }
 
   private async save(): Promise<void> {
-    if (this.file === null || this.saving) return;
-    this.saving = true;
-    await saveFile(this.file).finally(() => {
-      this.saving = false;
+    const { file } = this;
+    if (file === null) return;
+    // 공유 시트가 없거나 열지 못하면 내려받는다.
+    await shareOr({ files: [file] }, () => {
+      download(file);
     });
   }
 
@@ -76,25 +77,6 @@ function previewOf(url: string): HTMLVideoElement {
   video.autoplay = true;
   video.controls = true;
   return video;
-}
-
-/** 파일을 공유 시트로 저장하거나 공유한다. 공유 시트가 없거나 공유하지 못하면 내려받는다. */
-async function saveFile(file: File): Promise<void> {
-  const data = { files: [file] };
-  // 공유 시트가 없는 브라우저(데스크톱 Firefox 등)에는 canShare 자체가 없다.
-  if ('canShare' in navigator && navigator.canShare(data)) {
-    const fallBack = await navigator.share(data).then(
-      () => false,
-      (error: unknown) => downloadsAfter(error),
-    );
-    if (!fallBack) return;
-  }
-  download(file);
-}
-
-/** 공유가 실패한 뒤 내려받을지 정한다. 사용자가 공유 시트를 닫은 것(AbortError)만 실패가 아니다. */
-export function downloadsAfter(error: unknown): boolean {
-  return !(error instanceof DOMException && error.name === 'AbortError');
 }
 
 function download(file: File): void {
