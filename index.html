@@ -101,6 +101,7 @@
         </button>
         <dialog id="capture-sheet" class="capture-sheet" aria-label="녹화한 영상">
           <div id="capture-preview" class="capture-preview"></div>
+          <p id="capture-status" class="capture-status" role="status" hidden></p>
           <div class="capture-actions">
             <button type="button" id="capture-save" class="primary" autofocus>
               <svg
@@ -159,6 +160,16 @@
               </span>
             </button>
           </div>
+        </dialog>
+        <dialog
+          id="record-external"
+          class="record-external"
+          aria-labelledby="record-external-title"
+        >
+          <h2 id="record-external-title">녹화를 시작하지 않았어요</h2>
+          <p>저장 위치를 선택하지 않았거나, 이 브라우저에서 선택창을 열지 못했어요.</p>
+          <p>선택창이 뜨지 않는다면 앱 메뉴에서 ‘다른 브라우저로 열기’를 선택해 주세요.</p>
+          <form method="dialog"><button type="submit" autofocus>닫기</button></form>
         </dialog>
         <p id="toast" class="toast" role="status"></p>
       </div>

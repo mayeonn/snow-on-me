@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { baseType, bitrate, captureName, recordingSize, videoTypes } from './recording';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { baseType, bitrate, captureName, Recording, recordingSize, videoTypes } from './recording';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('녹화 형식', () => {
   it('MP4를 먼저, WebM을 나중에 둔다', () => {
@@ -17,6 +19,39 @@ describe('녹화 형식', () => {
       'video/webm',
     ]);
     expect(videoTypes(() => false)).toEqual([]);
+  });
+
+  it('MP4 파일을 먼저 골랐다면 WebM으로 바꾸어 녹화하지 않는다', () => {
+    const attempted: string[] = [];
+    class FailingRecorder {
+      readonly state = 'inactive';
+
+      static isTypeSupported(): boolean {
+        return true;
+      }
+
+      constructor(_stream: MediaStream, options: MediaRecorderOptions) {
+        attempted.push(options.mimeType ?? '');
+        throw new DOMException('녹화 불가', 'NotSupportedError');
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FailingRecorder);
+    vi.stubGlobal('window', { MediaRecorder: FailingRecorder });
+    const canvas = {
+      width: 1080,
+      height: 1920,
+      captureStream: () => ({ getTracks: () => [{ stop: vi.fn() }] }),
+    } as unknown as HTMLCanvasElement;
+
+    expect(Recording.start(canvas, 'video/mp4')).toBeNull();
+    expect(attempted).toEqual(['video/mp4;codecs=avc1', 'video/mp4']);
+  });
+
+  it('실패한 컨테이너 형식은 다음 저장 선택에서 건너뛴다', () => {
+    const recorder = { isTypeSupported: () => true };
+    vi.stubGlobal('MediaRecorder', recorder);
+    vi.stubGlobal('window', { MediaRecorder: recorder });
+    expect(Recording.preferredType(new Set(['video/mp4']))).toBe('video/webm;codecs=vp9');
   });
 });
 

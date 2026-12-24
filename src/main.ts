@@ -93,6 +93,7 @@ inputs.start();
 const sheet = new CaptureSheet({
   dialog: find(document, 'capture-sheet', HTMLDialogElement),
   preview: find(document, 'capture-preview', HTMLElement),
+  status: find(document, 'capture-status', HTMLElement),
   save: find(document, 'capture-save', HTMLButtonElement),
   download: find(document, 'capture-download', HTMLButtonElement),
   close: find(document, 'capture-close', HTMLButtonElement),
@@ -104,6 +105,7 @@ new RecordButton(
     canvas,
     sheet,
     toast,
+    externalHelp: find(document, 'record-external', HTMLDialogElement),
   },
   { inputs, scene },
 );

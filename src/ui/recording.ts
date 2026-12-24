@@ -79,14 +79,25 @@ export class Recording {
     });
   }
 
-  /** 캔버스를 그 픽셀 수의 크기와 화질로 녹화한다. 이 브라우저가 녹화하지 못하면 null. */
-  static start(canvas: HTMLCanvasElement): Recording | null {
+  /** 저장할 파일의 형식을 녹화 전에 정해야 할 때 쓸 첫 번째 지원 형식. */
+  static preferredType(excludedFormats: ReadonlySet<string> = new Set()): string | null {
+    if (!('MediaRecorder' in window)) return null;
+    return (
+      videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate)).find(
+        (candidate) => !excludedFormats.has(baseType(candidate)),
+      ) ?? null
+    );
+  }
+
+  /** 캔버스를 녹화한다. 저장 파일을 먼저 골랐다면 같은 컨테이너 형식 안에서만 다음 코덱을 시도한다. */
+  static start(canvas: HTMLCanvasElement, format?: string): Recording | null {
     if (!('MediaRecorder' in window)) return null;
     const videoBitsPerSecond = bitrate({ width: canvas.width, height: canvas.height });
     // 장수를 정하지 않아, 화면을 그릴 때마다 한 장씩 담는다. 따로 정하면 그리기와 맞지 않는 시계로 담아 장이 빠진다.
     const stream = canvas.captureStream();
     // 형식을 지원한다고 해도 만들거나 시작하다 실패하는 브라우저가 있어, 실패하면 다음 형식으로 넘어간다.
     for (const type of videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate))) {
+      if (format !== undefined && baseType(type) !== format) continue;
       const recording = Recording.open(stream, { mimeType: type, videoBitsPerSecond });
       if (recording !== null) return recording;
     }
