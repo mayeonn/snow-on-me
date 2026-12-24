@@ -1,4 +1,5 @@
 import './ui/style.css';
+import { inject } from '@vercel/analytics';
 import { CaptureSheet } from './ui/capture-sheet';
 import { renderControls } from './ui/controls';
 import { find } from './ui/dom';
@@ -16,6 +17,17 @@ import { animate, fitToScreen } from './ui/screen';
 import { listenShareLink } from './ui/share-link';
 import { StatusBoard } from './ui/status';
 import { Toast } from './ui/toast';
+
+if (import.meta.env.PROD) {
+  inject({
+    beforeSend: (event) => {
+      const url = new URL(event.url);
+      url.search = '';
+      url.hash = '';
+      return { ...event, url: url.toString() };
+    },
+  });
+}
 
 const canvas = find(document, 'stage', HTMLCanvasElement);
 const context = canvas.getContext('2d');
