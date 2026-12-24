@@ -2,6 +2,7 @@ import { shareOr } from './share';
 import type { Toast } from './toast';
 
 const NOTICE_MS = 3000;
+const SITE_TITLE = 'snow on me';
 const COPIED = '링크를 복사했어요';
 const COPY_FAILED = '링크를 복사하지 못했어요';
 
@@ -9,7 +10,7 @@ const COPY_FAILED = '링크를 복사하지 못했어요';
 export function listenShareLink(button: HTMLButtonElement, toast: Toast): void {
   button.addEventListener('click', () => {
     const url = location.href;
-    void shareOr({ title: document.title, url }, async () => {
+    void shareOr({ title: SITE_TITLE, url }, async () => {
       // 보안 연결(HTTPS)이 아니면 clipboard 자체가 없다.
       const copied =
         'clipboard' in navigator &&

@@ -30,6 +30,7 @@ const THIRD_PARTY: Record<string, readonly string[]> = {
     'node_modules/@mediapipe/tasks-vision/LICENSE',
     'node_modules/@mediapipe/tasks-vision/NOTICE',
   ],
+  '@vercel/analytics': ['node_modules/@vercel/analytics/LICENSE'],
   pretendard: ['node_modules/pretendard/dist/LICENSE.txt'],
   'selfie_segmenter.tflite': ['src/vision/selfie_segmenter.LICENSE'],
 };

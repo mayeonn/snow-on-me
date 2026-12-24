@@ -40,6 +40,14 @@
 
 화면 배치(넓은 화면에서 촬영 화면 옆에 슬라이더 열)는 CSS가 정한다. 같은 판단을 TypeScript에 다시 적지 않도록, CSS가 `--layout` 변수로 배치를 알리고 `screen.ts`가 읽는다. 화면에 맞춘 기본값(블록 크기, 눈 양)은 `screen.ts`가 보이는 크기와 배치로 `defaults.ts`에서 구해 장면에 넘기고, 장면은 사용자가 고르지 않은 값에만 쓴다. 배치 경계는 `style.css` 맨 위의 `@custom-media`에서만 정의하고, 빌드 때 Vite가 Lightning CSS로 풀어 쓴다.
 
+## 검색과 링크 미리보기
+
+한 페이지의 제목, 설명, canonical, Open Graph는 `index.html`에 정적으로 둔다. 같은 대표 주소 하나만 `public/sitemap.xml`에 싣는다. 현재 모든 경로의 수집을 허용하므로 `robots.txt`는 두지 않는다. 링크 미리보기 이미지는 AI 이미지 도구로 새로 생성한 정적 PNG다. 독자적인 원숭이의 머리와 어깨에 네모난 눈이 쌓이는 모습을 그렸으며, 사용자 참고 사진이나 기존 캐릭터를 직접 사용하지 않았다.
+
+## 방문 통계
+
+프로덕션 빌드에서만 Vercel Web Analytics 스크립트를 `main.ts`의 `inject`로 넣는다. 같은 출처의 분석 경로를 쓰므로 CSP를 넓히지 않는다. 페이지 주소의 쿼리와 조각은 전송 전에 지운다. 기능 사용 이벤트는 보내지 않는다. Vercel 프로젝트에서 Web Analytics를 켜고 배포해야 실제 집계가 시작된다.
+
 ## 영상은 기기 밖으로 나가지 않는다
 
 배포된 사이트와 `npm run preview`에서는 `vercel.json`의 보안 헤더(CSP)가 페이지가 다른 출처로 보내는 요청(fetch, 스크립트, 이미지, 미디어, 폼 전송)을 막는다. 코드가 실수로 데이터를 보내려 해도 브라우저가 차단한다. 페이지 이동(링크를 누르거나 코드로 옮기는 것)과 WebRTC는 CSP가 막지 않는다. 지금 코드에는 이 둘로 데이터를 보내는 곳이 없다. 개발 서버에는 이 헤더가 없다(아래 "정석에서 덜어낸 것").
@@ -50,7 +58,7 @@ MediaPipe는 영상은 보내지 않지만 사용 지표를 Google로 보내도�
 
 - 모델: `src/vision/selfie_segmenter.tflite`. Google 공식 배포본(selfie segmenter, float16)을 버전 고정을 위해 레포에 둔다. SHA-256 `191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`.
 - 라이선스: Apache License 2.0([Google 공식 모델 카드](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf)). 저장소의 파일은 [Google 공식 배포본](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite)과 SHA-256(`191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b`)이 같다. 저장소의 MIT 라이선스는 이 파일에 적용되지 않으며, 라이선스 원문은 `src/vision/selfie_segmenter.LICENSE`에 둔다.
-- 모델, MediaPipe, Pretendard의 라이선스는 빌드할 때 `third-party-notices.txt`로 함께 싣는다. 목록은 `vite.config.ts`에 있다.
+- 모델, MediaPipe, Pretendard, Vercel Analytics의 라이선스는 빌드할 때 `third-party-notices.txt`로 함께 싣는다. 목록은 `vite.config.ts`에 있다.
 
 ## 정석에서 덜어낸 것
 
