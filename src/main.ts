@@ -14,7 +14,7 @@ import { Player } from './ui/player';
 import { RecordButton } from './ui/record-button';
 import { Scene } from './ui/scene';
 import { animate, fitToScreen } from './ui/screen';
-import { listenShareLink } from './ui/share-link';
+import { listenCopyLink, listenShareLink } from './ui/share-link';
 import { StatusBoard } from './ui/status';
 import { Toast } from './ui/toast';
 
@@ -36,6 +36,16 @@ if (context === null) throw new Error('캔버스를 만들 수 없습니다.');
 // 권한 안내 문구는 index.html 의 첫 화면에 이미 있다. 권한을 묻기 전에 그려져 있도록 하기 위해서다.
 const toast = new Toast(find(document, 'toast', HTMLElement));
 listenShareLink(find(document, 'share-link', HTMLButtonElement), toast);
+const externalHelp = find(document, 'record-external', HTMLDialogElement);
+const externalShare = find(document, 'record-share-link', HTMLButtonElement);
+const externalCopy = find(document, 'record-copy-link', HTMLButtonElement);
+for (const button of [externalShare, externalCopy]) {
+  button.addEventListener('click', () => {
+    externalHelp.close();
+  });
+}
+listenShareLink(externalShare, toast);
+listenCopyLink(externalCopy, toast);
 const retry = find(document, 'retry', HTMLButtonElement);
 const board = new StatusBoard(
   {
@@ -105,7 +115,7 @@ new RecordButton(
     canvas,
     sheet,
     toast,
-    externalHelp: find(document, 'record-external', HTMLDialogElement),
+    externalHelp,
   },
   { inputs, scene },
 );

@@ -318,9 +318,11 @@ h1 {
   line-height: 1.5;
 }
 
-.record-external form {
+.record-external-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
   margin-top: 20px;
-  text-align: right;
 }
 
 .capture-actions {
