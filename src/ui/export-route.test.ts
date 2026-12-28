@@ -55,8 +55,8 @@ it('Mac으로 알리는 iPad는 태블릿으로 본다', () => {
 
 it('공유할 수 있는 형식만 고른다', () => {
   browser(ANDROID, (data) => data.files?.[0]?.type === 'video/webm');
-  expect(canTakeOut('video/mp4;codecs=avc1')).toBe(false);
-  expect(canTakeOut('video/webm;codecs=vp9')).toBe(true);
+  expect(canTakeOut('video/mp4')).toBe(false);
+  expect(canTakeOut('video/webm')).toBe(true);
   expect(exportRoute(canvas)).toBe('ok');
 });
 

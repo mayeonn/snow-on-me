@@ -106,7 +106,7 @@ const exit = new BrowserExit(toast, {
     inputs.handOver();
   },
   stay: () => {
-    if (!document.hidden && inputs.shown === null) inputs.start();
+    if (inputs.shown === null) inputs.start();
   },
 });
 

@@ -23,14 +23,13 @@ export function isMobile(): boolean {
 }
 
 /**
- * 이 형식으로 찍은 영상을 기기로 꺼낼 수 있다.
+ * 이 형식(baseType 으로 매개변수를 뺀 것)으로 찍은 영상을 기기로 꺼낼 수 있다.
  * PC는 내려받을 수 있다. 폰과 태블릿의 앱 안 브라우저는 내려받기가 막히는 경우가 많아 파일 공유가 되는지로만 정한다.
  * 저장 위치 선택 함수(showSaveFilePicker)는 근거로 쓰지 않는다. Android WebView 는 함수가 있어도 앱이 처리하지 않으면 바로 AbortError 를 낸다.
  */
 export function canTakeOut(type: string): boolean {
   if (!isMobile()) return true;
-  const base = baseType(type);
-  return canShareFile(new File(['probe'], base.replace('video/', 'probe.'), { type: base }));
+  return canShareFile(new File(['probe'], type.replace('video/', 'probe.'), { type }));
 }
 
 /** 폰과 태블릿에서 WebM 으로 찍었을 때의 안내. PC 는 재생할 앱이 많아 알리지 않는다. */

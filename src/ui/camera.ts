@@ -73,7 +73,7 @@ function watch(
     track.addEventListener('mute', onMute);
     track.addEventListener('unmute', onUnmute);
   }
-  const stopMonitoring = watchFrames ? monitorFrames(video, events) : undefined;
+  const stopMonitoring = watchFrames ? monitorFrames(video, events.onEnded) : undefined;
   return () => {
     stopMonitoring?.();
     for (const track of tracks) {
@@ -185,7 +185,7 @@ const MAX_MISSED_CHECKS = 5;
  * 새 화면이 계속 오는지 1초마다 확인한다. 흐른 시간이 아니라 확인한 횟수를 센다.
  * 모델을 처음 돌릴 때처럼 페이지 전체가 몇 초 멈추면 새 화면도 확인도 함께 멈추는데, 이를 끊김으로 보지 않기 위해서다.
  */
-export function monitorFrames(video: HTMLVideoElement, events: CameraEvents) {
+export function monitorFrames(video: HTMLVideoElement, onEnded: () => void) {
   let missed = 0;
   let mediaTime = -1;
   const frame: VideoFrameRequestCallback = (_, metadata) => {
@@ -201,8 +201,7 @@ export function monitorFrames(video: HTMLVideoElement, events: CameraEvents) {
     if (document.hidden) return;
     missed += 1;
     if (missed === MAX_MISSED_CHECKS) {
-      events.onPaused(true);
-      events.onEnded();
+      onEnded();
     }
   }, intervalMs);
   return () => {

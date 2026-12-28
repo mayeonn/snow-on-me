@@ -42,7 +42,7 @@ export class CaptureSheet {
     elements.save.addEventListener('click', () => void this.share());
     elements.download.addEventListener('click', () => void this.save());
     elements.close.addEventListener('click', () => {
-      elements.dialog.close();
+      if (!this.shown?.saving) elements.dialog.close();
     });
     elements.dialog.addEventListener('cancel', (event) => {
       if (this.shown?.saving) event.preventDefault();
@@ -71,9 +71,7 @@ export class CaptureSheet {
     save.hidden = !canShareFile(file);
     // 폰의 앱 안 브라우저에서는 내려받기가 막힐 수 있어, 저장창이 없으면 공유가 안 될 때만 내놓는다.
     button.hidden = isMobile() && typeof picker() !== 'function' && !save.hidden;
-    save.disabled = false;
-    button.disabled = false;
-    close.disabled = false;
+    for (const each of [save, button, close]) each.ariaDisabled = null;
     status.hidden = false;
     status.textContent = exportMessage(file, button.hidden, save.hidden);
     dialog.showModal();
@@ -111,8 +109,9 @@ export class CaptureSheet {
   private lock(shown: Shown, busy: boolean) {
     shown.saving = busy;
     if (this.shown !== shown) return;
-    const { download, save, close } = this.elements;
-    download.disabled = save.disabled = close.disabled = busy;
+    // disabled 로 두면 방금 누른 버튼이 키보드 초점을 잃는다. 누르기는 saving 으로 막는다.
+    for (const button of [this.elements.download, this.elements.save, this.elements.close])
+      button.ariaDisabled = busy ? 'true' : null;
   }
 
   private async save(): Promise<void> {
@@ -131,7 +130,6 @@ export class CaptureSheet {
       const result = await writeClip(choose, shown.file, say);
       shown.verified = result === 'verified';
       shown.unpicked = result === 'unpicked';
-      if (this.shown === shown) this.elements.download.hidden = shown.verified;
     } finally {
       this.lock(shown, false);
     }
@@ -196,8 +194,8 @@ function exportMessage(file: File, noSave: boolean, noShare: boolean) {
   if (noShare && isMobile())
     hints.push('이 영상은 공유할 수 없어요. 기기에 저장하세요. 닫으면 이 영상은 사라져요.');
   else if (noSave) hints.push('영상 공유를 눌러 보관하거나 보내세요. 닫으면 이 영상은 사라져요.');
-  else hints.push('아직 저장하지 않았어요.');
-  if (file.size > SHARE_LIMIT)
+  else hints.push('아직 저장하지 않았어요. 닫으면 이 영상은 사라져요.');
+  if (file.size > SHARE_LIMIT && !noSave && !noShare)
     hints.push(
       '50 MiB를 넘어 일부 브라우저에서 공유가 실패할 수 있어요. 가능하면 먼저 저장하세요.',
     );

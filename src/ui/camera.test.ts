@@ -72,7 +72,7 @@ function watchFrames() {
     cancelVideoFrameCallback: vi.fn(),
   } as unknown as HTMLVideoElement;
   const onEnded = vi.fn();
-  const stop = monitorFrames(video, { onEnded, onPaused: vi.fn() });
+  const stop = monitorFrames(video, onEnded);
   const frame = (mediaTime: number) => {
     show(0, { mediaTime } as VideoFrameCallbackMetadata);
   };

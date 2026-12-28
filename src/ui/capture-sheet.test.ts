@@ -186,7 +186,7 @@ it('앞 영상의 저장이 늦게 끝나도 새 영상의 창을 저장된 것�
       }),
   });
   const dialog = Object.assign(new EventTarget(), { showModal: vi.fn() });
-  const download = Object.assign(new EventTarget(), { hidden: false, disabled: false });
+  const download = Object.assign(new EventTarget(), { hidden: false, ariaDisabled: null });
   const status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog,
@@ -211,5 +211,55 @@ it('앞 영상의 저장이 늦게 끝나도 새 영상의 창을 저장된 것�
   await new Promise((resolve) => setTimeout(resolve));
   expect(status.textContent).toBe(before);
   expect(download.hidden).toBe(false);
-  expect(download.disabled).toBe(false);
+  expect(download.ariaDisabled).toBeNull();
+});
+
+it.each([
+  ['PC', 'Macintosh'],
+  ['저장 위치를 고를 수 있는 Android', 'Android'],
+])('%s 에서도 저장하지 않고 닫으면 영상이 사라진다고 알린다', (_, userAgent) => {
+  vi.stubGlobal('document', { createElement: () => new EventTarget() });
+  vi.stubGlobal('window', { showSaveFilePicker: vi.fn() });
+  vi.stubGlobal('navigator', { userAgent, canShare: () => true, share: vi.fn() });
+  const status = { textContent: '' };
+  const download = Object.assign(new EventTarget(), { hidden: true });
+  new CaptureSheet({
+    dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
+    preview: { replaceChildren: vi.fn() },
+    save: new EventTarget(),
+    download,
+    status,
+    close: new EventTarget(),
+  } as never).show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
+  expect(download.hidden).toBe(false);
+  expect(status.textContent).toContain('닫으면 이 영상은 사라져요');
+});
+
+it('공유하는 동안에는 닫지 않고, 끝나면 닫을 수 있다', async () => {
+  vi.stubGlobal('document', { createElement: () => new EventTarget() });
+  vi.stubGlobal('window', {});
+  let finish: () => void = () => undefined;
+  const share = () => new Promise<void>((resolve) => (finish = resolve));
+  vi.stubGlobal('navigator', { userAgent: 'Android', canShare: () => true, share });
+  const dialog = Object.assign(new EventTarget(), { showModal: vi.fn(), close: vi.fn() });
+  const save = new EventTarget();
+  const close = Object.assign(new EventTarget(), { ariaDisabled: null });
+  new CaptureSheet({
+    dialog,
+    preview: { replaceChildren: vi.fn() },
+    save,
+    download: new EventTarget(),
+    status: { textContent: '' },
+    close,
+  } as never).show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
+  save.dispatchEvent(new Event('click'));
+  expect(close.ariaDisabled).toBe('true');
+  close.dispatchEvent(new Event('click'));
+  expect(dialog.close).not.toHaveBeenCalled();
+  finish();
+  await vi.waitFor(() => {
+    expect(close.ariaDisabled).toBeNull();
+  });
+  close.dispatchEvent(new Event('click'));
+  expect(dialog.close).toHaveBeenCalledOnce();
 });

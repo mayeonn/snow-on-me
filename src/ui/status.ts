@@ -22,7 +22,8 @@ export type ModelState =
 
 /**
  * 보이는 입력과 따로 상태 줄에 남겨 두는 안내. 다음 입력이 올라오거나 카메라를 다시 열 때 지운다.
- * camera-failed 는 영상·사진을 보다 카메라를 열지 못한 이유, rest 는 조작이 오래 없어 카메라를 끈 것이다.
+ * camera-failed 는 영상·사진을 보다 카메라를 열지 못한 이유, rest 는 조작이 오래 없어 카메라를 끈 것,
+ * camera-off 는 카메라를 켜지 않았거나 놓아, Camera 를 눌러야 켜지는 것이다.
  */
 export type Note =
   | { readonly kind: 'camera-failed'; readonly reason: CameraFailure }

@@ -113,8 +113,7 @@ export class Recording {
     if (typeof canvas.captureStream !== 'function' || !('MediaRecorder' in window)) return null;
     const videoBitsPerSecond = targetBitrate(canvas);
     // 장수를 정하지 않아, 화면을 그릴 때마다 한 장씩 담는다. 따로 정하면 그리기와 맞지 않는 시계로 담아 장이 빠진다.
-    const stream = canvasStream(canvas);
-    if (!stream) return null;
+    const stream = canvas.captureStream();
     // 형식을 지원한다고 해도 만들거나 시작하다 실패하는 브라우저가 있어, 실패하면 다음 형식으로 넘어간다.
     for (const type of videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate))) {
       if (!accept(baseType(type))) continue;
@@ -155,13 +154,4 @@ export function baseType(type: string): string {
 function targetBitrate(canvas: HTMLCanvasElement) {
   const target = bitrate({ width: canvas.width, height: canvas.height });
   return /Android/i.test(navigator.userAgent) ? Math.min(target, ANDROID_BPS) : target;
-}
-
-/** 캔버스의 화면 흐름. 브라우저가 거부하면 null. */
-function canvasStream(canvas: HTMLCanvasElement) {
-  try {
-    return canvas.captureStream();
-  } catch {
-    return null;
-  }
 }
