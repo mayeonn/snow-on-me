@@ -23,37 +23,37 @@ it('저장 선택 취소와 쓰기 실패 후에도 같은 영상을 공유하�
     .mockRejectedValueOnce(new DOMException('cancel', 'AbortError'))
     .mockResolvedValue(handle);
   vi.stubGlobal('window', { showSaveFilePicker: picker });
-  const download = new EventTarget(),
-    save = new EventTarget(),
+  const saveButton = new EventTarget(),
+    shareButton = new EventTarget(),
     status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
     preview: { replaceChildren: vi.fn() },
-    save,
-    download,
+    shareButton,
+    saveButton,
     status,
     close: new EventTarget(),
   } as never);
   const file = new File(['clip'], 'clip.mp4', { type: 'video/mp4' });
   sheet.show(file);
   expect(picker).not.toHaveBeenCalled();
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('저장창');
   });
   // 다음 한 번은 내려받기로 받고, 그다음은 다시 저장창을 연다.
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   expect(click).toHaveBeenCalledOnce();
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(abort).toHaveBeenCalledOnce();
   });
-  save.dispatchEvent(new Event('click'));
+  shareButton.dispatchEvent(new Event('click'));
   expect(share).toHaveBeenCalledWith({ files: [file] });
   await vi.waitFor(() => {
     expect(status.textContent).toContain('전송');
   });
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('clip.mp4');
   });
@@ -67,22 +67,22 @@ it('저장한 파일이 비어 있으면 완료로 표시하지 않고 재시도
     createWritable: () => ({ write: vi.fn(), close: vi.fn() }),
   });
   vi.stubGlobal('window', { showSaveFilePicker: choose });
-  const download = new EventTarget(),
+  const saveButton = new EventTarget(),
     status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
     preview: { replaceChildren: vi.fn() },
-    save: new EventTarget(),
-    download,
+    shareButton: new EventTarget(),
+    saveButton,
     status,
     close: new EventTarget(),
   } as never);
   sheet.show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('크기');
   });
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   expect(choose).toHaveBeenCalledTimes(2);
 });
 it('공유를 취소했을 때 같은 영상으로 다시 시도하고 저장창을 열지 않는다', async () => {
@@ -94,25 +94,25 @@ it('공유를 취소했을 때 같은 영상으로 다시 시도하고 저장창
     .mockRejectedValueOnce(new DOMException('dismissed', 'AbortError'))
     .mockRejectedValueOnce(new DOMException('blocked', 'NotAllowedError'));
   vi.stubGlobal('navigator', { userAgent: 'Android', canShare: () => true, share });
-  const save = new EventTarget(),
+  const shareButton = new EventTarget(),
     status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
     preview: { replaceChildren: vi.fn() },
-    save,
-    download: new EventTarget(),
+    shareButton,
+    saveButton: new EventTarget(),
     close: new EventTarget(),
     status,
   } as never);
   const file = new File(['clip'], 'test.mp4', { type: 'video/mp4' });
   sheet.show(file);
-  save.dispatchEvent(new Event('click'));
-  save.dispatchEvent(new Event('click'));
+  shareButton.dispatchEvent(new Event('click'));
+  shareButton.dispatchEvent(new Event('click'));
   expect(share).toHaveBeenCalledTimes(1);
   await vi.waitFor(() => {
     expect(status.textContent).toContain('그대로');
   });
-  save.dispatchEvent(new Event('click'));
+  shareButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('저장');
   });
@@ -127,28 +127,28 @@ function openSheet(canShare: (data: ShareData) => boolean, share = vi.fn()) {
   });
   vi.stubGlobal('window', {});
   vi.stubGlobal('navigator', { userAgent: 'Android', canShare, share });
-  const save = Object.assign(new EventTarget(), { hidden: false });
-  const download = Object.assign(new EventTarget(), { hidden: false });
+  const shareButton = Object.assign(new EventTarget(), { hidden: false });
+  const saveButton = Object.assign(new EventTarget(), { hidden: false });
   const status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
     preview: { replaceChildren: vi.fn() },
-    save,
-    download,
+    shareButton,
+    saveButton,
     status,
     close: new EventTarget(),
   } as never);
   sheet.show(new File(['real clip'], 'clip.mp4', { type: 'video/mp4' }));
-  return { save, download, status, link };
+  return { shareButton, saveButton, status, link };
 }
 it('촬영 전 작은 파일만 통과하고 실제 영상은 공유할 수 없으면 내려받기를 내놓는다', () => {
-  const { save, download, status, link } = openSheet(
+  const { shareButton, saveButton, status, link } = openSheet(
     (data) => (data.files?.[0]?.size ?? Infinity) <= 5,
   );
-  expect(save.hidden).toBe(true);
-  expect(download.hidden).toBe(false);
+  expect(shareButton.hidden).toBe(true);
+  expect(saveButton.hidden).toBe(false);
   expect(status.textContent).toContain('사라져요');
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   expect(link.click).toHaveBeenCalledOnce();
   expect(status.textContent).toContain('요청');
 });
@@ -157,19 +157,19 @@ it('공유할 때 거부되면 저장창이 없어도 내려받기를 내놓고,
     .fn()
     .mockRejectedValueOnce(new DOMException('', 'AbortError'))
     .mockRejectedValueOnce(new DOMException('too large', 'NotAllowedError'));
-  const { save, download, status } = openSheet(() => true, share);
-  expect(download.hidden).toBe(true);
-  save.dispatchEvent(new Event('click'));
+  const { shareButton, saveButton, status } = openSheet(() => true, share);
+  expect(saveButton.hidden).toBe(true);
+  shareButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('그대로');
   });
-  expect(download.hidden).toBe(true);
-  save.dispatchEvent(new Event('click'));
+  expect(saveButton.hidden).toBe(true);
+  shareButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(status.textContent).toContain('사라져요');
   });
-  expect(save.hidden).toBe(false);
-  expect(download.hidden).toBe(false);
+  expect(shareButton.hidden).toBe(false);
+  expect(saveButton.hidden).toBe(false);
 });
 it('앞 영상의 저장이 늦게 끝나도 새 영상의 창을 저장된 것으로 바꾸지 않는다', async () => {
   vi.stubGlobal('document', { createElement: () => new EventTarget() });
@@ -186,18 +186,18 @@ it('앞 영상의 저장이 늦게 끝나도 새 영상의 창을 저장된 것�
       }),
   });
   const dialog = Object.assign(new EventTarget(), { showModal: vi.fn() });
-  const download = Object.assign(new EventTarget(), { hidden: false, ariaDisabled: null });
+  const saveButton = Object.assign(new EventTarget(), { hidden: false, ariaDisabled: null });
   const status = { textContent: '' };
   const sheet = new CaptureSheet({
     dialog,
     preview: { replaceChildren: vi.fn(), querySelectorAll: () => [] },
-    save: new EventTarget(),
-    download,
+    shareButton: new EventTarget(),
+    saveButton,
     status,
     close: new EventTarget(),
   } as never);
   sheet.show(new File(['first'], 'first.mp4', { type: 'video/mp4' }));
-  download.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   await vi.waitFor(() => {
     expect(close).toHaveBeenCalledOnce();
   });
@@ -210,8 +210,8 @@ it('앞 영상의 저장이 늦게 끝나도 새 영상의 창을 저장된 것�
   });
   await new Promise((resolve) => setTimeout(resolve));
   expect(status.textContent).toBe(before);
-  expect(download.hidden).toBe(false);
-  expect(download.ariaDisabled).toBeNull();
+  expect(saveButton.hidden).toBe(false);
+  expect(saveButton.ariaDisabled).toBeNull();
 });
 
 it.each([
@@ -222,44 +222,82 @@ it.each([
   vi.stubGlobal('window', { showSaveFilePicker: vi.fn() });
   vi.stubGlobal('navigator', { userAgent, canShare: () => true, share: vi.fn() });
   const status = { textContent: '' };
-  const download = Object.assign(new EventTarget(), { hidden: true });
+  const saveButton = Object.assign(new EventTarget(), { hidden: true });
   new CaptureSheet({
     dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
     preview: { replaceChildren: vi.fn() },
-    save: new EventTarget(),
-    download,
+    shareButton: new EventTarget(),
+    saveButton,
     status,
     close: new EventTarget(),
   } as never).show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
-  expect(download.hidden).toBe(false);
+  expect(saveButton.hidden).toBe(false);
   expect(status.textContent).toContain('닫으면 이 영상은 사라져요');
 });
 
-it('공유하는 동안에는 닫지 않고, 끝나면 닫을 수 있다', async () => {
+it('공유가 끝나지 않아도 저장하고 닫을 수 있고, 저장하는 동안에는 닫지 않는다', async () => {
   vi.stubGlobal('document', { createElement: () => new EventTarget() });
-  vi.stubGlobal('window', {});
-  let finish: () => void = () => undefined;
-  const share = () => new Promise<void>((resolve) => (finish = resolve));
+  let pick: (error: Error) => void = () => undefined;
+  const showSaveFilePicker = () => new Promise((_, reject) => (pick = reject));
+  vi.stubGlobal('window', { showSaveFilePicker });
+  const share = () => new Promise(() => undefined);
   vi.stubGlobal('navigator', { userAgent: 'Android', canShare: () => true, share });
   const dialog = Object.assign(new EventTarget(), { showModal: vi.fn(), close: vi.fn() });
-  const save = new EventTarget();
+  const shareButton = new EventTarget();
+  const saveButton = new EventTarget();
   const close = Object.assign(new EventTarget(), { ariaDisabled: null });
   new CaptureSheet({
     dialog,
     preview: { replaceChildren: vi.fn() },
-    save,
-    download: new EventTarget(),
+    shareButton,
+    saveButton,
     status: { textContent: '' },
     close,
   } as never).show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
-  save.dispatchEvent(new Event('click'));
+  shareButton.dispatchEvent(new Event('click'));
+  saveButton.dispatchEvent(new Event('click'));
   expect(close.ariaDisabled).toBe('true');
   close.dispatchEvent(new Event('click'));
   expect(dialog.close).not.toHaveBeenCalled();
-  finish();
+  pick(new DOMException('', 'AbortError'));
   await vi.waitFor(() => {
     expect(close.ariaDisabled).toBeNull();
   });
   close.dispatchEvent(new Event('click'));
   expect(dialog.close).toHaveBeenCalledOnce();
+});
+
+it('저장한 뒤 다시 저장하다 취소해도 영상이 사라진다고 알리지 않는다', async () => {
+  vi.stubGlobal('document', { createElement: () => new EventTarget() });
+  const handle = {
+    name: 'clip.mp4',
+    getFile: () => ({ size: 4 }),
+    createWritable: () => ({ write: vi.fn(), close: vi.fn() }),
+  };
+  const showSaveFilePicker = vi
+    .fn()
+    .mockResolvedValueOnce(handle)
+    .mockRejectedValueOnce(new DOMException('', 'AbortError'));
+  vi.stubGlobal('window', { showSaveFilePicker });
+  vi.stubGlobal('navigator', { userAgent: 'Android' });
+  const status = { textContent: '' };
+  const saveButton = new EventTarget();
+  new CaptureSheet({
+    dialog: Object.assign(new EventTarget(), { showModal: vi.fn() }),
+    preview: { replaceChildren: vi.fn() },
+    shareButton: new EventTarget(),
+    saveButton,
+    status,
+    close: new EventTarget(),
+  } as never).show(new File(['clip'], 'clip.mp4', { type: 'video/mp4' }));
+  saveButton.dispatchEvent(new Event('click'));
+  await vi.waitFor(() => {
+    expect(status.textContent).toContain('저장했어요');
+  });
+  await new Promise((resolve) => setTimeout(resolve));
+  saveButton.dispatchEvent(new Event('click'));
+  await vi.waitFor(() => {
+    expect(status.textContent).toContain('앞서 저장한 파일');
+  });
+  expect(status.textContent).not.toContain('사라져요');
 });

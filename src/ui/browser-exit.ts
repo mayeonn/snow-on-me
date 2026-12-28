@@ -29,7 +29,7 @@ export function browserLink(userAgent: string, page: string): string {
 /** 다른 브라우저로 옮기는 안내 창. 옮기기 전에 leaving 으로 카메라를 놓게 한다. */
 export class BrowserExit {
   private readonly dialog = find(document, 'record-external', HTMLDialogElement);
-  private readonly step = find(document, 'copy-step', HTMLElement);
+  private readonly help = find(document, 'browser-help', HTMLElement);
   private readonly address = find(document, 'browser-url', HTMLInputElement);
   private readonly page = location.origin + location.pathname;
   private stuck: ReturnType<typeof setTimeout> | undefined;
@@ -66,7 +66,7 @@ export class BrowserExit {
     clearTimeout(this.stuck);
     // 화면이 가려져도 취소하지 않는다. 앱 선택창을 닫고 돌아왔을 때도 다른 방법이 보여야 한다.
     this.stuck = setTimeout(() => {
-      this.step.textContent = STUCK_TEXT;
+      this.help.textContent = STUCK_TEXT;
     }, STUCK_MS);
     location.href = browserLink(navigator.userAgent, this.page);
   }
@@ -81,14 +81,14 @@ export class BrowserExit {
       return;
     }
     clearTimeout(this.stuck);
-    this.step.textContent = COPY_FAILED_TEXT;
+    this.help.textContent = COPY_FAILED_TEXT;
     this.address.hidden = false;
     this.address.select();
   }
 
   private reset(): void {
     clearTimeout(this.stuck);
-    this.step.textContent = '';
+    this.help.textContent = '';
     this.address.hidden = true;
   }
 }

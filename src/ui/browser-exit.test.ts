@@ -28,13 +28,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('앱 선택창에 가려졌다가 돌아와도 다른 방법을 알리고, 창을 닫으면 지운다', () => {
+function setup(writeText = () => Promise.resolve()) {
   vi.useFakeTimers();
   class FakeElement extends EventTarget {
     textContent = '';
     hidden = false;
     value = '';
     open = true;
+    select = vi.fn();
+    close = () => {
+      this.open = false;
+    };
   }
   for (const name of ['HTMLElement', 'HTMLDialogElement', 'HTMLInputElement', 'HTMLButtonElement'])
     vi.stubGlobal(name, FakeElement);
@@ -46,12 +50,17 @@ it('앱 선택창에 가려졌다가 돌아와도 다른 방법을 알리고, �
   };
   const page = Object.assign(new EventTarget(), { getElementById: byId, hidden: false });
   vi.stubGlobal('document', page);
-  vi.stubGlobal('navigator', { userAgent: 'Android' });
+  vi.stubGlobal('navigator', { userAgent: 'Android', clipboard: { writeText } });
   const place = { origin: 'https://example.com', pathname: '/', href: '' };
   vi.stubGlobal('location', place);
-  const leaving = vi.fn();
-  new BrowserExit({ show: vi.fn() }, { leaving, stay: vi.fn() });
+  const on = { leaving: vi.fn(), stay: vi.fn() };
+  const show = vi.fn();
+  new BrowserExit({ show }, on);
+  return { byId, page, place, show, ...on };
+}
 
+it('앱 선택창에 가려졌다가 돌아와도 다른 방법을 알리고, 창을 닫으면 지운다', () => {
+  const { byId, page, place, leaving } = setup();
   byId('open-browser').dispatchEvent(new Event('click'));
   expect(leaving).toHaveBeenCalledOnce();
   expect(place.href).toMatch(/^intent:/);
@@ -60,8 +69,30 @@ it('앱 선택창에 가려졌다가 돌아와도 다른 방법을 알리고, �
     page.dispatchEvent(new Event('visibilitychange'));
   }
   vi.runAllTimers();
-  expect(byId('copy-step').textContent).toContain('다른 브라우저로 열기');
+  expect(byId('browser-help').textContent).toContain('다른 브라우저로 열기');
 
   byId('record-external').dispatchEvent(new Event('close'));
-  expect(byId('copy-step').textContent).toBe('');
+  expect(byId('browser-help').textContent).toBe('');
+});
+
+it('링크를 복사하면 창을 닫고 알리고, 복사하지 못하면 주소를 보여 준다', async () => {
+  const copied = setup();
+  copied.byId('record-copy-link').dispatchEvent(new Event('click'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(copied.show).toHaveBeenCalledOnce();
+  expect(copied.byId('record-external').open).toBe(false);
+
+  const failed = setup(() => Promise.reject(new Error('막힘')));
+  failed.byId('browser-url').hidden = true;
+  failed.byId('record-copy-link').dispatchEvent(new Event('click'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(failed.byId('record-external').open).toBe(true);
+  expect(failed.byId('browser-url').hidden).toBe(false);
+});
+
+it('녹화 없이 구경하기를 누르면 카메라를 놓지 않고 알린다', () => {
+  const { byId, leaving, stay } = setup();
+  byId('continue-camera').dispatchEvent(new Event('click'));
+  expect(stay).toHaveBeenCalledOnce();
+  expect(leaving).not.toHaveBeenCalled();
 });

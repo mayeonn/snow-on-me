@@ -24,12 +24,13 @@ function setup() {
   const page = { hidden: false, activeElement: null };
   vi.stubGlobal('document', page);
   const player = { freeze: vi.fn(), play: vi.fn() };
+  const board = { setAsking: vi.fn(), setNote: vi.fn(), setInput: vi.fn() };
   const idle = Object.assign(new EventTarget(), { setCounting: vi.fn() });
   const flip = { attach: vi.fn(), detach: vi.fn(), leave: vi.fn() };
   const inputs = new Inputs(
     {
       player,
-      board: { setAsking: vi.fn(), setNote: vi.fn(), setInput: vi.fn() },
+      board,
       toast: { show: vi.fn() },
       flip: Object.assign(new EventTarget(), flip),
       idle,
@@ -45,7 +46,7 @@ function setup() {
     page.hidden = false;
     inputs.comeBack();
   };
-  return { inputs, player, idle, leave, comeBack };
+  return { inputs, board, player, idle, leave, comeBack };
 }
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -64,11 +65,13 @@ it('켜진 카메라는 떠나면 놓고, 돌아오면 한 번만 다시 켠다'
   expect(inputs.shown).toEqual({ kind: 'camera', paused: false });
 });
 
-it('끊긴 카메라는 돌아와도 켜지 않고, Camera를 누르면 켠다', async () => {
-  const { inputs, leave, comeBack } = setup();
+it('끊긴 카메라는 이유를 남기고, 돌아와도 켜지 않고, Camera를 누르면 켠다', async () => {
+  const { inputs, board, leave, comeBack } = setup();
   inputs.start();
   await settle();
   open.mock.calls[0]?.[1].onEnded();
+  const reason = { kind: 'camera-failed', reason: 'ended' };
+  expect(board.setNote).toHaveBeenLastCalledWith(reason);
   leave();
   comeBack();
   expect(open).toHaveBeenCalledOnce();
@@ -103,5 +106,16 @@ it('다시 열기를 기다리는 사이 떠나면 다시 열지 않는다', asy
   await settle();
   leave();
   await vi.advanceTimersByTimeAsync(RETRY_MS);
+  expect(open).toHaveBeenCalledOnce();
+});
+
+it('다른 브라우저로 안내하며 기다리는 동안에는 카메라를 요청하지 않는다', () => {
+  const { inputs, board, leave, comeBack } = setup();
+  inputs.wait();
+  leave();
+  comeBack();
+  expect(open).not.toHaveBeenCalled();
+  expect(board.setNote).toHaveBeenLastCalledWith({ kind: 'camera-off' });
+  inputs.start();
   expect(open).toHaveBeenCalledOnce();
 });

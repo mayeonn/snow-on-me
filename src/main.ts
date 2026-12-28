@@ -114,8 +114,8 @@ const sheet = new CaptureSheet({
   dialog: find(document, 'capture-sheet', HTMLDialogElement),
   preview: find(document, 'capture-preview', HTMLElement),
   status: find(document, 'capture-status', HTMLElement),
-  save: find(document, 'capture-save', HTMLButtonElement),
-  download: find(document, 'capture-download', HTMLButtonElement),
+  shareButton: find(document, 'capture-share', HTMLButtonElement),
+  saveButton: find(document, 'capture-save', HTMLButtonElement),
   close: find(document, 'capture-close', HTMLButtonElement),
 });
 

@@ -40,8 +40,6 @@ export function pressesControl<T>(
 /** 전면·후면 전환이 안 되어 원래 카메라로 돌아올 때 띄우는 안내와 그 시간 */
 const FLIP_FAILED_TEXT = '반대쪽 카메라를 열지 못해 원래 카메라로 돌아왔어요.';
 const FLIP_FAILED_MS = 4000;
-const DISCONNECTED_TEXT = '카메라 연결이 끊겼어요. Camera를 눌러 다시 연결하세요.';
-const DISCONNECTED_MS = 4000;
 /** 카메라가 사용 중일 때 다시 열기까지 기다리는 시간 */
 const BUSY_RETRY_MS = 600;
 
@@ -327,7 +325,7 @@ export class Inputs extends EventTarget {
         if (this.order.replaced(request)) return;
         if (this.policy.yields) {
           this.apply('release');
-          this.toast.show(DISCONNECTED_TEXT, DISCONNECTED_MS);
+          this.board.setNote({ kind: 'camera-failed', reason: 'ended' });
           return;
         }
         // 같은 순번으로 바꿔, 그사이 요청한 다른 입력이 있으면 그 입력이 이기게 한다.

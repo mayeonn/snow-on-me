@@ -21,7 +21,7 @@ export class RequestOrder {
     return this.camera;
   }
 
-  /** 기다리던 카메라 요청을 버린다. 그 결과는 열리면 정리하고, 실패해도 알리지 않는다. */
+  /** 기다리던 카메라 요청을 버린다. 열리면 정리하고, 실패는 알리지 않는다(떠난 사이의 권한 거부만 Inputs 가 알린다). */
   dropCamera(): void {
     this.camera = 0;
   }
