@@ -12,6 +12,8 @@ const TRIGGERS: readonly CameraTrigger[] = [
   'opened',
   'failed',
   'ended',
+  'leave',
+  'release',
 ];
 
 /** #20의 상태×계기 표. "–"는 상태를 그대로 두고 아무것도 하지 않는 칸이다. 칸은 "다음 상태 / 할 일"이다. */
@@ -19,7 +21,7 @@ const EXPECTED: Record<CameraPhase, Record<CameraTrigger, string>> = {
   opening: {
     idle: '–',
     interact: '–',
-    open: 'picking / pick',
+    open: 'picking / drop',
     'file-shown': '–',
     'pick-ended': '–',
     camera: 'opening / open-camera',
@@ -27,11 +29,13 @@ const EXPECTED: Record<CameraPhase, Record<CameraTrigger, string>> = {
     opened: 'live / none',
     failed: 'away / none',
     ended: '–',
+    leave: 'resting / drop',
+    release: 'away / release',
   },
   live: {
     idle: 'resting / rest',
     interact: '–',
-    open: 'picking / pick',
+    open: 'picking / drop',
     'file-shown': '–',
     'pick-ended': '–',
     camera: '–',
@@ -39,18 +43,22 @@ const EXPECTED: Record<CameraPhase, Record<CameraTrigger, string>> = {
     opened: '–',
     failed: '–',
     ended: 'away / none',
+    leave: 'resting / drop',
+    release: 'away / release',
   },
   resting: {
     idle: '–',
     interact: 'opening / open-camera',
-    open: 'picking / pick',
+    open: 'picking / drop',
     'file-shown': '–',
     'pick-ended': '–',
     camera: 'opening / open-camera',
     flip: '–',
     opened: '–',
-    failed: '–',
+    failed: 'away / none',
     ended: '–',
+    leave: '–',
+    release: 'away / release',
   },
   picking: {
     idle: '–',
@@ -63,6 +71,8 @@ const EXPECTED: Record<CameraPhase, Record<CameraTrigger, string>> = {
     opened: '–',
     failed: '–',
     ended: '–',
+    leave: '–',
+    release: '–',
   },
   away: {
     idle: '–',
@@ -75,6 +85,8 @@ const EXPECTED: Record<CameraPhase, Record<CameraTrigger, string>> = {
     opened: '–',
     failed: '–',
     ended: '–',
+    leave: '–',
+    release: '–',
   },
 };
 

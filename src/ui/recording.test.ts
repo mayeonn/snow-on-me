@@ -21,7 +21,8 @@ describe('녹화 형식', () => {
     expect(videoTypes(() => false)).toEqual([]);
   });
 
-  it('MP4 파일을 먼저 골랐다면 WebM으로 바꾸어 녹화하지 않는다', () => {
+  it('MP4만 내보낼 수 있다면 WebM으로 바꾸어 녹화하지 않는다', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Android' });
     const attempted: string[] = [];
     class FailingRecorder {
       readonly state = 'inactive';
@@ -43,15 +44,15 @@ describe('녹화 형식', () => {
       captureStream: () => ({ getTracks: () => [{ stop: vi.fn() }] }),
     } as unknown as HTMLCanvasElement;
 
-    expect(Recording.start(canvas, 'video/mp4')).toBeNull();
+    expect(Recording.start(canvas, (type) => type === 'video/mp4')).toBeNull();
     expect(attempted).toEqual(['video/mp4;codecs=avc1', 'video/mp4']);
   });
 
-  it('실패한 컨테이너 형식은 다음 저장 선택에서 건너뛴다', () => {
+  it('내보낼 수 있는 첫 녹화 형식을 고른다', () => {
     const recorder = { isTypeSupported: () => true };
     vi.stubGlobal('MediaRecorder', recorder);
     vi.stubGlobal('window', { MediaRecorder: recorder });
-    expect(Recording.preferredType(new Set(['video/mp4']))).toBe('video/webm;codecs=vp9');
+    expect(Recording.preferredType((type) => type !== 'video/mp4')).toBe('video/webm;codecs=vp9');
   });
 });
 

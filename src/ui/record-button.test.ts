@@ -10,85 +10,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('Android 저장 선택창이 즉시 취소되면 녹화를 시작하지 않고 외부 브라우저를 안내한다', async () => {
-  const button = Object.assign(new EventTarget(), {
-    classList: { toggle: vi.fn() },
-    ariaLabel: '',
-    ariaDisabled: null,
-  });
-  const inputs = Object.assign(new EventTarget(), { shown: { kind: 'file' } });
-  const scene = new EventTarget();
-  const externalHelp = { showModal: vi.fn() };
-  const start = vi.spyOn(Recording, 'start').mockReturnValue(null);
-  vi.spyOn(Recording, 'preferredType').mockReturnValue('video/mp4');
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15) KAKAOTALK' });
-  vi.stubGlobal('window', {
-    showSaveFilePicker: vi.fn().mockRejectedValue(new DOMException('취소됨', 'AbortError')),
-  });
-  vi.stubGlobal('document', new EventTarget());
-
-  new RecordButton(
-    {
-      button: button as unknown as HTMLButtonElement,
-      time: { textContent: '' } as HTMLElement,
-      canvas: {} as HTMLCanvasElement,
-      sheet: { show: vi.fn() } as never,
-      toast: { show: vi.fn() } as never,
-      externalHelp: externalHelp as unknown as HTMLDialogElement,
-    },
-    { inputs: inputs as unknown as Inputs, scene: scene as unknown as Scene },
-  );
-  button.dispatchEvent(new Event('click'));
-  await Promise.resolve();
-
-  expect(start).not.toHaveBeenCalled();
-  expect(externalHelp.showModal).toHaveBeenCalledOnce();
-});
-
-it('일반 Android 브라우저에서 저장 선택을 취소하면 외부 브라우저 안내를 띄우지 않는다', async () => {
-  const button = Object.assign(new EventTarget(), {
-    classList: { toggle: vi.fn() },
-    ariaLabel: '',
-    ariaDisabled: null,
-  });
-  const inputs = Object.assign(new EventTarget(), { shown: { kind: 'file' } });
-  const externalHelp = { showModal: vi.fn() };
-  const toast = { show: vi.fn() };
-  const start = vi.spyOn(Recording, 'start').mockReturnValue(null);
-  vi.spyOn(Recording, 'preferredType').mockReturnValue('video/mp4');
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/132.0' });
-  vi.stubGlobal('window', {
-    showSaveFilePicker: vi.fn().mockRejectedValue(new DOMException('취소됨', 'AbortError')),
-  });
-  vi.stubGlobal('document', new EventTarget());
-
-  new RecordButton(
-    {
-      button: button as unknown as HTMLButtonElement,
-      time: { textContent: '' } as HTMLElement,
-      canvas: {} as HTMLCanvasElement,
-      sheet: { show: vi.fn() } as never,
-      toast: toast as never,
-      externalHelp: externalHelp as unknown as HTMLDialogElement,
-    },
-    { inputs: inputs as unknown as Inputs, scene: new EventTarget() as unknown as Scene },
-  );
-  button.dispatchEvent(new Event('click'));
-  await Promise.resolve();
-
-  expect(start).not.toHaveBeenCalled();
-  expect(externalHelp.showModal).not.toHaveBeenCalled();
-  expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('저장 위치'), expect.any(Number));
-});
-
-it('Android에서는 파일을 고른 뒤에만 그 파일 형식으로 녹화를 시작한다', async () => {
+function press(canShare: boolean) {
   vi.useFakeTimers();
-  let chooseFile!: (handle: FileSystemFileHandle) => void;
-  const picker = vi.fn().mockReturnValue(
-    new Promise<FileSystemFileHandle>((resolve) => {
-      chooseFile = resolve;
-    }),
-  );
+  const picker = vi.fn();
   const button = Object.assign(new EventTarget(), {
     classList: { toggle: vi.fn() },
     ariaLabel: '',
@@ -97,14 +21,22 @@ it('Android에서는 파일을 고른 뒤에만 그 파일 형식으로 녹화�
   const inputs = Object.assign(new EventTarget(), {
     shown: { kind: 'camera', paused: false },
   });
-  const canvas = {} as HTMLCanvasElement;
-  const recording = { finished: new Promise(() => undefined) } as unknown as Recording;
+  const canvas = { captureStream: vi.fn() } as unknown as HTMLCanvasElement;
+  const recording = {
+    format: 'video/mp4',
+    finished: new Promise(() => undefined),
+  } as unknown as Recording;
   const start = vi.spyOn(Recording, 'start').mockReturnValue(recording);
-  vi.spyOn(Recording, 'preferredType').mockReturnValue('video/mp4;codecs=avc1');
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15)' });
-  vi.stubGlobal('window', { showSaveFilePicker: picker });
+  const recorder = { isTypeSupported: () => true };
+  vi.stubGlobal('MediaRecorder', recorder);
+  vi.stubGlobal('navigator', {
+    userAgent: 'Mozilla/5.0 (Linux; Android 15)',
+    share: vi.fn(),
+    canShare: () => canShare,
+  });
+  vi.stubGlobal('window', { showSaveFilePicker: picker, MediaRecorder: recorder });
   vi.stubGlobal('document', new EventTarget());
-
+  const show = vi.fn();
   new RecordButton(
     {
       button: button as unknown as HTMLButtonElement,
@@ -112,87 +44,25 @@ it('Android에서는 파일을 고른 뒤에만 그 파일 형식으로 녹화�
       canvas,
       sheet: { show: vi.fn() } as never,
       toast: { show: vi.fn() } as never,
-      externalHelp: { showModal: vi.fn() } as unknown as HTMLDialogElement,
+      exit: { show },
     },
     { inputs: inputs as unknown as Inputs, scene: new EventTarget() as unknown as Scene },
   );
   button.dispatchEvent(new Event('click'));
-  expect(start).not.toHaveBeenCalled();
-  expect(picker).toHaveBeenCalledWith(
-    expect.objectContaining({
-      types: [{ description: '동영상', accept: { 'video/mp4': ['.mp4'] } }],
-    }),
-  );
+  expect(picker).not.toHaveBeenCalled();
+  return { start, show };
+}
 
-  inputs.shown = { kind: 'camera', paused: true };
-  inputs.dispatchEvent(new Event('shown'));
-  chooseFile({ name: 'snow-test.mp4' } as FileSystemFileHandle);
-  await Promise.resolve();
-  expect(start).not.toHaveBeenCalled();
-  inputs.shown = { kind: 'camera', paused: false };
-  inputs.dispatchEvent(new Event('shown'));
-  await Promise.resolve();
-  expect(start).toHaveBeenCalledWith(canvas, 'video/mp4');
+it('파일을 공유할 수 있으면 저장창 없이 바로 녹화한다', () => {
+  const { start, show } = press(true);
+  expect(start).toHaveBeenCalledOnce();
+  expect(show).not.toHaveBeenCalled();
 });
 
-it('선택한 MP4 형식으로 녹화기를 시작하지 못하면 다음에는 WebM 파일을 고른다', async () => {
-  const button = Object.assign(new EventTarget(), {
-    classList: { toggle: vi.fn() },
-    ariaLabel: '',
-    ariaDisabled: null,
-  });
-  const inputs = Object.assign(new EventTarget(), { shown: { kind: 'file' } });
-  const picker = vi.fn().mockResolvedValue({ name: 'snow-test.mp4' });
-  const toast = { show: vi.fn() };
-  const start = vi.spyOn(Recording, 'start').mockReturnValue(null);
-  vi.spyOn(Recording, 'preferredType').mockImplementation((excluded) => {
-    if (excluded?.has('video/mp4') && excluded.has('video/webm')) return null;
-    return excluded?.has('video/mp4') ? 'video/webm' : 'video/mp4';
-  });
-  vi.stubGlobal('navigator', { userAgent: 'Android' });
-  vi.stubGlobal('window', { showSaveFilePicker: picker });
-  vi.stubGlobal('document', new EventTarget());
-
-  new RecordButton(
-    {
-      button: button as unknown as HTMLButtonElement,
-      time: { textContent: '' } as HTMLElement,
-      canvas: {} as HTMLCanvasElement,
-      sheet: { show: vi.fn() } as never,
-      toast: toast as never,
-      externalHelp: { showModal: vi.fn() } as unknown as HTMLDialogElement,
-    },
-    { inputs: inputs as unknown as Inputs, scene: new EventTarget() as unknown as Scene },
-  );
-
-  button.dispatchEvent(new Event('click'));
-  await vi.waitFor(() => {
-    expect(start).toHaveBeenCalledTimes(1);
-  });
-  expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('다른 형식'), expect.any(Number));
-
-  button.dispatchEvent(new Event('click'));
-  await vi.waitFor(() => {
-    expect(picker).toHaveBeenCalledTimes(2);
-  });
-  expect(picker.mock.calls[1]?.[0]).toEqual(
-    expect.objectContaining({
-      types: [{ description: '동영상', accept: { 'video/webm': ['.webm'] } }],
-    }),
-  );
-
-  await vi.waitFor(() => {
-    expect(start).toHaveBeenCalledTimes(2);
-  });
-  button.dispatchEvent(new Event('click'));
-  await vi.waitFor(() => {
-    expect(picker).toHaveBeenCalledTimes(3);
-  });
-  expect(picker.mock.calls[2]?.[0]).toEqual(
-    expect.objectContaining({
-      types: [{ description: '동영상', accept: { 'video/mp4': ['.mp4'] } }],
-    }),
-  );
+it('저장 함수만 있고 파일을 공유할 수 없으면 브라우저 안내를 띄운다', () => {
+  const { start, show } = press(false);
+  expect(start).not.toHaveBeenCalled();
+  expect(show).toHaveBeenCalledOnce();
 });
 
 describe('녹화한 시간 표시', () => {

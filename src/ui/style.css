@@ -295,9 +295,17 @@ h1 {
   font-size: 14px;
 }
 
+#export-note {
+  margin: 0;
+  line-height: 1.4;
+  font-size: 14px;
+  grid-column: 1/-1;
+}
 .record-external {
   width: min(88vw, 360px);
-  padding: 24px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 14px;
   border: 1px solid var(--ink);
   border-radius: 12px;
   background: var(--paper);
@@ -305,24 +313,45 @@ h1 {
 }
 
 .record-external::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: rgb(0 0 0 / 55%);
 }
-
 .record-external h2 {
-  margin: 0 0 16px;
-  font-size: 20px;
+  font-size: 18px;
+  margin: 8px 40px 16px 0;
 }
-
+.browser-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: inherit;
+  border: none;
+  font-size: 28px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.record-external #open-browser {
+  width: 100%;
+  margin-bottom: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
 .record-external p {
   margin: 0 0 12px;
   line-height: 1.5;
 }
 
-.record-external-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-s);
-  margin-top: 20px;
+#browser-url {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
 }
 
 .capture-actions {
@@ -333,24 +362,14 @@ h1 {
 }
 
 /*
- * 파일로 받기는 데스크톱(마우스로 쓰는 기기)에서만 보인다.
- * 데스크톱의 공유 시트에는 파일로 저장하는 항목이 없는 경우가 많기 때문이다.
+ * 공유와 저장 중 쓸 수 없는 버튼은 CaptureSheet 가 hidden 으로 숨긴다.
+ * 버튼의 display 가 hidden 을 덮지 않게 한다.
  */
-.capture-actions .capture-download {
+.capture-actions button[hidden] {
   display: none;
 }
 
-.capture-actions .capture-download[hidden] {
-  display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .capture-actions .capture-download {
-    display: inline-flex;
-  }
-}
-
-/* 어두운 바탕 위에서는 주요 동작(저장)만 흰 바탕으로 채우고, 닫기와 파일로 받기는 흰 테두리만 둔다. */
+/* 어두운 바탕 위에서는 주요 동작(공유)만 흰 바탕으로 채우고, 나머지는 흰 테두리만 둔다. */
 .capture-actions .primary {
   background: var(--paper);
   color: var(--ink);
