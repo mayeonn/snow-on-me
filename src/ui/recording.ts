@@ -10,6 +10,11 @@ const MAX_LONG_SIDE = 1920;
  * 화질을 해상도에 맞추기 위해 영상 전체 크기가 아니라 화소당 양으로 정한다.
  */
 const BITS_PER_PIXEL = 0.2;
+/**
+ * Android 의 초당 비트 수 상한. 60초를 찍어도 약 45 MB 라 Chrome 의 공유 한도(50 MiB)를 넘지 않는다.
+ * 요청하는 값이라, 실제 크기는 인코더에 따라 달라진다.
+ */
+const ANDROID_BPS = 6_000_000;
 
 /**
  * 녹화할 크기를 정한다. 입력의 화소 크기와 화면에 그리는 픽셀 수 중 큰 쪽을 쓴다.
@@ -73,31 +78,45 @@ export class Recording {
     });
     this.finished = new Promise((resolve) => {
       recorder.addEventListener('stop', () => {
-        const blob = new Blob(this.chunks, { type: baseType(recorder.mimeType) });
+        const blob = new Blob(this.chunks, {
+          type: baseType(this.chunks.find((chunk) => chunk.type !== '')?.type ?? recorder.mimeType),
+        });
         resolve(this.failed || blob.size === 0 ? null : blob);
       });
     });
   }
 
-  /** 저장할 파일의 형식을 녹화 전에 정해야 할 때 쓸 첫 번째 지원 형식. */
-  static preferredType(excludedFormats: ReadonlySet<string> = new Set()): string | null {
-    if (!('MediaRecorder' in window)) return null;
+  /** 녹화할 수 있는 형식 중 accept 를 통과한 첫 번째. 없으면 null. */
+  static preferredType(accept: (type: string) => boolean = () => true): string | null {
+    if (
+      typeof window.MediaRecorder === 'undefined' ||
+      typeof window.MediaRecorder.isTypeSupported !== 'function'
+    )
+      return null;
     return (
-      videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate)).find(
-        (candidate) => !excludedFormats.has(baseType(candidate)),
+      videoTypes((type) => MediaRecorder.isTypeSupported(type)).find((type) =>
+        accept(baseType(type)),
       ) ?? null
     );
   }
 
-  /** 캔버스를 녹화한다. 저장 파일을 먼저 골랐다면 같은 컨테이너 형식 안에서만 다음 코덱을 시도한다. */
-  static start(canvas: HTMLCanvasElement, format?: string): Recording | null {
-    if (!('MediaRecorder' in window)) return null;
-    const videoBitsPerSecond = bitrate({ width: canvas.width, height: canvas.height });
+  /** 실제로 녹화하는 형식 */
+  get format(): string {
+    return this.recorder.mimeType;
+  }
+
+  /** accept 를 통과한 형식으로 캔버스를 녹화한다. 녹화할 수 없으면 null. */
+  static start(
+    canvas: HTMLCanvasElement,
+    accept: (type: string) => boolean = () => true,
+  ): Recording | null {
+    if (typeof canvas.captureStream !== 'function' || !('MediaRecorder' in window)) return null;
+    const videoBitsPerSecond = targetBitrate(canvas);
     // 장수를 정하지 않아, 화면을 그릴 때마다 한 장씩 담는다. 따로 정하면 그리기와 맞지 않는 시계로 담아 장이 빠진다.
     const stream = canvas.captureStream();
     // 형식을 지원한다고 해도 만들거나 시작하다 실패하는 브라우저가 있어, 실패하면 다음 형식으로 넘어간다.
     for (const type of videoTypes((candidate) => MediaRecorder.isTypeSupported(candidate))) {
-      if (format !== undefined && baseType(type) !== format) continue;
+      if (!accept(baseType(type))) continue;
       const recording = Recording.open(stream, { mimeType: type, videoBitsPerSecond });
       if (recording !== null) return recording;
     }
@@ -130,4 +149,9 @@ export class Recording {
 /** 형식 이름에서 매개변수를 뺀다("video/mp4;codecs=avc1" → "video/mp4"). 공유할 곳이 거르지 않게 하기 위해서다. */
 export function baseType(type: string): string {
   return type.split(';')[0]?.trim() ?? type;
+}
+
+function targetBitrate(canvas: HTMLCanvasElement) {
+  const target = bitrate({ width: canvas.width, height: canvas.height });
+  return /Android/i.test(navigator.userAgent) ? Math.min(target, ANDROID_BPS) : target;
 }

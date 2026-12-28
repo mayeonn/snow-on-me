@@ -22,10 +22,12 @@ export type ModelState =
 
 /**
  * 보이는 입력과 따로 상태 줄에 남겨 두는 안내. 다음 입력이 올라오거나 카메라를 다시 열 때 지운다.
- * camera-failed 는 영상·사진을 보다 카메라를 열지 못한 이유, rest 는 조작이 오래 없어 카메라를 끈 것이다.
+ * camera-failed 는 영상·사진을 보다 카메라를 열지 못했거나 쓰던 카메라가 끊긴 이유, rest 는 조작이 오래 없어 카메라를 끈 것,
+ * camera-off 는 카메라를 켜지 않았거나 놓아, Camera 를 눌러야 켜지는 것이다.
  */
 export type Note =
-  { readonly kind: 'camera-failed'; readonly reason: CameraFailure } | { readonly kind: 'rest' };
+  | { readonly kind: 'camera-failed'; readonly reason: CameraFailure }
+  | { readonly kind: 'rest' | 'camera-off' };
 
 /** 상태 문구를 정하는 데 드는 것 */
 export interface StatusView {
@@ -56,8 +58,8 @@ const FAILURE_TEXT: Record<CameraFailure, { readonly reason: string; readonly fi
   },
   missing: { reason: '사용할 수 있는 카메라가 없어요.' },
   busy: {
-    reason: '다른 앱이 카메라를 쓰고 있어요.',
-    fix: '그 앱을 닫은 뒤 Camera를 눌러 주세요.',
+    reason: '카메라에 연결하지 못했어요.',
+    fix: '카메라를 쓰는 다른 화면을 닫고 Camera를 눌러 주세요.',
   },
   unsupported: { reason: '이 브라우저에서는 카메라를 쓸 수 없어요.' },
   unplayable: {
@@ -118,6 +120,8 @@ function describeNote(note: Note): StatusMessage {
   switch (note.kind) {
     case 'camera-failed':
       return { text: failureText(note.reason, false), retry: false };
+    case 'camera-off':
+      return { text: 'Camera를 눌러 카메라를 시작하세요.', retry: false };
     case 'rest':
       return { text: REST_TEXT, retry: false };
   }

@@ -1,4 +1,5 @@
 import { offscreenVideo, VideoSource } from './video-source';
+import type { CameraPolicy } from './camera-policy';
 import { followScreen } from './orientation';
 
 /** 전면(user)과 후면(environment) 카메라 */
@@ -52,6 +53,7 @@ function watch(
   video: HTMLVideoElement,
   tracks: readonly MediaStreamTrack[],
   events: CameraEvents,
+  watchFrames: boolean,
 ): () => void {
   const onMute = (): void => {
     events.onPaused(true);
@@ -71,7 +73,9 @@ function watch(
     track.addEventListener('mute', onMute);
     track.addEventListener('unmute', onUnmute);
   }
+  const stopMonitoring = watchFrames ? monitorFrames(video, events.onEnded) : undefined;
   return () => {
+    stopMonitoring?.();
     for (const track of tracks) {
       track.removeEventListener('ended', events.onEnded);
       track.removeEventListener('mute', onMute);
@@ -117,39 +121,26 @@ function constraints({ facing, exact }: CameraRequest): MediaTrackConstraints {
  * 요청한 쪽 카메라를 연다. 성공하면 연 카메라를, 아니면 열지 못한 이유를 돌려준다.
  * 화면에 올릴 수 있게 된 뒤부터 끊김과 멈춤을 events 로 알린다. 입력을 멈춰 끈 것은 알리지 않는다.
  * 연 카메라는 화면 방향의 비율로 잘라 쓰고, 폰을 돌리면 따라간다(followScreen).
+ * 여는 도중 signal 이 끊기면 받은 카메라를 바로 놓는다.
  */
 export async function openCamera(
   request: CameraRequest,
   events: CameraEvents,
+  policy: CameraPolicy,
+  signal: AbortSignal,
 ): Promise<OpenedCamera | CameraFailure> {
   // HTTPS가 아니거나 오래된 브라우저에서는 mediaDevices 자체가 없다.
   if (!('mediaDevices' in navigator)) return 'unsupported';
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: constraints(request),
-      audio: false,
-    });
-  } catch (error) {
-    return failure(error);
-  }
+  const stream = await acquire(request, signal);
+  if (typeof stream === 'string') return stream;
   const video = offscreenVideo();
   video.srcObject = stream;
   const tracks = stream.getTracks();
-  // 이 입력이 연 것(스트림, 영상 요소, 구독)만 정리한다. 여는 동안 생긴 것도 여기에 더한다.
-  const cleanups = [
-    (): void => {
-      for (const track of tracks) track.stop();
-    },
-    (): void => {
-      video.remove();
-    },
-  ];
-  const release = (): void => {
-    // 나중에 건 것(구독)부터 거꾸로 푼다. 구독이 살아 있는 채로 트랙을 닫지 않기 위해서다.
-    for (const cleanUp of cleanups.toReversed()) cleanUp();
-  };
-  const failed = await startPlaying(video, tracks);
+  const { release, cleanups } = cameraCleanup(video, tracks);
+  signal.addEventListener('abort', release, { once: true });
+  const failed = await startPlaying(video, tracks, policy.watchFrames);
+  signal.removeEventListener('abort', release);
+  if (signal.aborted) return 'ended';
   if (failed !== null) {
     release();
     return failed;
@@ -158,7 +149,7 @@ export async function openCamera(
   // 전면만 거울처럼 보여 준다.
   const source = new VideoSource(video, facing === 'user', release);
   // 구독은 걸자마자 정리에 더한다.
-  cleanups.push(watch(video, tracks, events));
+  cleanups.push(watch(video, tracks, events, policy.watchFrames));
   cleanups.push(followScreen(source));
   return { source, paused: tracks.some((track) => track.muted), facing };
 }
@@ -167,7 +158,9 @@ export async function openCamera(
 async function startPlaying(
   video: HTMLVideoElement,
   tracks: readonly MediaStreamTrack[],
+  watchFrames: boolean,
 ): Promise<CameraFailure | null> {
+  if (watchFrames) return waitForFrames(video, tracks);
   // 재생을 막으면 play() 가 거부된다. 권한 오류와 이름이 같아도 이유가 다르므로 따로 알린다.
   const playing = await video.play().then(
     () => true,
@@ -182,4 +175,99 @@ async function startPlaying(
 export async function cameraCount(): Promise<number> {
   const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
   return devices.filter((device) => device.kind === 'videoinput').length;
+}
+
+/** 카메라를 연 뒤 이만큼 기다려도 화면이 움직이지 않으면 열지 못한 것으로 본다. */
+const FRAME_TIMEOUT_MS = 4500;
+/** 새 화면 없이 이만큼 연달아 확인되면 카메라가 끊긴 것으로 본다. */
+const MAX_MISSED_CHECKS = 5;
+/**
+ * 새 화면이 계속 오는지 1초마다 확인한다. 흐른 시간이 아니라 확인한 횟수를 센다.
+ * 모델을 처음 돌릴 때처럼 페이지 전체가 몇 초 멈추면 새 화면도 확인도 함께 멈추는데, 이를 끊김으로 보지 않기 위해서다.
+ */
+export function monitorFrames(video: HTMLVideoElement, onEnded: () => void) {
+  let missed = 0;
+  let mediaTime = -1;
+  const frame: VideoFrameRequestCallback = (_, metadata) => {
+    if (metadata.mediaTime > mediaTime) {
+      mediaTime = metadata.mediaTime;
+      missed = 0;
+    }
+    id = video.requestVideoFrameCallback(frame);
+  };
+  let id = video.requestVideoFrameCallback(frame);
+  const intervalMs = 1000;
+  const timer = setInterval(() => {
+    if (document.hidden) return;
+    missed += 1;
+    if (missed === MAX_MISSED_CHECKS) {
+      onEnded();
+    }
+  }, intervalMs);
+  return () => {
+    clearInterval(timer);
+    video.cancelVideoFrameCallback(id);
+  };
+}
+
+/** 재생하고, 서로 다른 화면이 두 번 올 때까지 기다린다. 열렸다고 하고도 멈춘 화면만 주는 기기가 있어서다. */
+async function waitForFrames(
+  video: HTMLVideoElement,
+  tracks: readonly MediaStreamTrack[],
+): Promise<CameraFailure | null> {
+  return new Promise((resolve) => {
+    let id = 0;
+    const finish = (result: CameraFailure | null) => {
+      clearTimeout(timer);
+      video.cancelVideoFrameCallback(id);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      finish('busy');
+    }, FRAME_TIMEOUT_MS);
+    id = video.requestVideoFrameCallback((_, first) => {
+      const next: VideoFrameRequestCallback = (_now, frame) => {
+        if (frame.mediaTime > first.mediaTime)
+          finish(tracks.some((track) => track.readyState === 'ended') ? 'ended' : null);
+        else id = video.requestVideoFrameCallback(next);
+      };
+      id = video.requestVideoFrameCallback(next);
+    });
+    void video.play().catch(() => {
+      finish('unplayable');
+    });
+  });
+}
+
+/** 카메라 권한을 묻고 스트림을 받는다. 묻는 사이 signal 이 끊겼으면, 늦게 받은 카메라를 바로 놓는다. */
+async function acquire(
+  request: CameraRequest,
+  signal: AbortSignal,
+): Promise<MediaStream | CameraFailure> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: constraints(request),
+      audio: false,
+    });
+    if (!signal.aborted) return stream;
+    for (const track of stream.getTracks()) track.stop();
+    return 'ended';
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** 연 카메라를 정리하는 일들. release 는 나중에 더한 것부터 한 번씩만 한다. */
+function cameraCleanup(video: HTMLVideoElement, tracks: readonly MediaStreamTrack[]) {
+  const cleanups: (() => void)[] = [
+    () => {
+      for (const track of tracks) track.stop();
+      video.srcObject = null;
+      video.remove();
+    },
+  ];
+  const release = () => {
+    while (cleanups.length > 0) cleanups.pop()?.();
+  };
+  return { release, cleanups };
 }

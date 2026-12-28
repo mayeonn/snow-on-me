@@ -7,7 +7,7 @@ export function fallsBackAfter(error: unknown): boolean {
 let sharing = false;
 
 /**
- * data 를 공유 시트로 공유한다. 공유 시트가 없거나 열지 못하면 fallback(링크 복사, 내려받기)을 부른다.
+ * data 를 공유 시트로 공유한다. 공유 시트가 없거나 열지 못하면 fallback(링크 복사)을 부른다.
  * 공유 시트가 떠 있는 동안 다시 부르면 아무것도 하지 않는다.
  */
 export async function shareOr(

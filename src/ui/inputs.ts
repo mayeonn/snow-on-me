@@ -7,6 +7,7 @@ import {
   type Facing,
   type OpenedCamera,
 } from './camera';
+import type { CameraPolicy } from './camera-policy';
 import type { FlipButton } from './flip-button';
 import { DemoSource } from './demo-source';
 import { InteractEvent, type IdleWatch } from './idle';
@@ -39,6 +40,8 @@ export function pressesControl<T>(
 /** 전면·후면 전환이 안 되어 원래 카메라로 돌아올 때 띄우는 안내와 그 시간 */
 const FLIP_FAILED_TEXT = '반대쪽 카메라를 열지 못해 원래 카메라로 돌아왔어요.';
 const FLIP_FAILED_MS = 4000;
+/** 카메라가 사용 중일 때 다시 열기까지 기다리는 시간 */
+const BUSY_RETRY_MS = 600;
 
 /** 카메라 요청의 결과. superseded 는 그사이 다른 입력을 요청해 이 결과를 쓰지 않은 것이다. */
 type CameraOutcome =
@@ -53,6 +56,7 @@ export interface InputParts {
   readonly flip: FlipButton;
   /** 조작과 조작 없음을 알려 준다. 카메라가 켜진 동안만 센다. */
   readonly idle: IdleWatch;
+  readonly policy: CameraPolicy;
 }
 
 export interface InputElements {
@@ -85,12 +89,15 @@ export class Inputs extends EventTarget {
   private state: InputState | null = null;
   /** 쓰는 카메라 쪽. 그 카메라가 화면에 올랐을 때만 바뀐다. */
   private facing: Facing = 'user';
+  /** 여는 중인 카메라 요청을 거두는 것. 여는 중이 아니면 null. */
+  private pendingCamera: AbortController | null = null;
 
   private readonly player: Player;
   private readonly board: StatusBoard;
   private readonly toast: Toast;
   private readonly flip: FlipButton;
   private readonly idle: IdleWatch;
+  private readonly policy: CameraPolicy;
 
   constructor(
     parts: InputParts,
@@ -102,6 +109,7 @@ export class Inputs extends EventTarget {
     this.toast = parts.toast;
     this.flip = parts.flip;
     this.idle = parts.idle;
+    this.policy = parts.policy;
     const { file, cameraButton } = elements;
     // 파일 창을 띄우는 것은 input 의 click 이다. Open(label)을 누르거나 키로 눌러도 여기로 온다.
     file.addEventListener('click', () => {
@@ -127,9 +135,27 @@ export class Inputs extends EventTarget {
     });
   }
 
-  /** 처음 카메라를 켠다. Camera 버튼을 누른 것과 같다. */
+  /** 카메라를 켠다. */
   start(): void {
     this.apply('camera');
+  }
+  /** 카메라를 켜지 않고, 사용자가 Camera 를 누르기를 기다린다. */
+  wait(): void {
+    this.elements.cameraButton.hidden = false;
+    this.board.setAsking(false);
+    this.board.setNote({ kind: 'camera-off' });
+  }
+  /** 다른 브라우저로 옮긴다. 옮겨 간 곳에서 쓸 수 있게 기기와 관계없이 놓는다. */
+  handOver(): void {
+    this.apply('release');
+  }
+  /** 화면을 떠났다. 놓을지는 policy 가 정한다. */
+  leave(): void {
+    if (this.policy.yields) this.apply('leave');
+  }
+  /** 화면으로 돌아왔다. 떠나며 놓았거나 쉬던 카메라를 다시 켠다. */
+  comeBack(): void {
+    if (this.policy.yields) this.apply('interact');
   }
 
   /** 계기를 카메라 상태 표에 넘기고, 나온 할 일을 한다. 조작 없는 시간은 켜짐에서만 센다. */
@@ -139,7 +165,9 @@ export class Inputs extends EventTarget {
     this.idle.setCounting(phase === 'live');
     switch (action) {
       case 'open-camera':
-        void this.useCamera();
+        // 가려진 동안에는 요청하지 않고, 떠난 것으로 보고 돌아오기를 기다린다.
+        if (document.hidden && this.policy.yields) this.leave();
+        else void this.useCamera();
         return;
       case 'flip':
         void this.switchSide();
@@ -148,11 +176,12 @@ export class Inputs extends EventTarget {
         this.turnOff();
         this.board.setNote({ kind: 'rest' });
         return;
-      case 'pick':
-        // 여는 중이던 카메라는 열려도 쓰지 않는다. 권한 안내도 함께 거둔다.
-        this.order.dropCamera();
-        this.board.setAsking(false);
-        this.turnOff();
+      case 'drop':
+        this.dropCamera();
+        return;
+      case 'release':
+        this.dropCamera();
+        this.board.setNote({ kind: 'camera-off' });
         return;
       case 'none':
         return;
@@ -181,6 +210,15 @@ export class Inputs extends EventTarget {
     this.setShown(null);
   }
 
+  /** 카메라를 끈다. 여는 중이던 카메라는 열려도 쓰지 않고, 권한 안내도 함께 거둔다. */
+  private dropCamera(): void {
+    this.pendingCamera?.abort();
+    this.pendingCamera = null;
+    this.order.dropCamera();
+    this.board.setAsking(false);
+    this.turnOff();
+  }
+
   /** 쓰던 쪽 카메라를 새로 연다. */
   private async useCamera(): Promise<void> {
     const request = this.order.nextCamera();
@@ -207,14 +245,30 @@ export class Inputs extends EventTarget {
     if (back.kind === 'failed') this.cameraFailed(back.request, back.reason);
   }
 
+  /** 카메라를 연다. 앞서 쓰던 화면이 아직 놓지 않았을 수 있어, 사용 중이면 잠시 뒤 한 번 더 연다. */
+  private async connect(camera: CameraRequest, request: number) {
+    this.pendingCamera?.abort();
+    const controller = new AbortController();
+    this.pendingCamera = controller;
+    const attempt = () =>
+      openCamera(camera, this.cameraEvents(request), this.policy, controller.signal);
+    const result = await attempt();
+    if (result !== 'busy' || this.order.replaced(request)) return result;
+    await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
+    return this.order.replaced(request) ? result : attempt();
+  }
+
   /** request 는 이 카메라 요청의 순번이다. 다시 여는 요청은 앞 요청의 순번을 이어받는다. */
   private async openCamera(camera: CameraRequest, request: number): Promise<CameraOutcome> {
     this.board.setAsking(true);
-    const result = await openCamera(camera, this.cameraEvents(request));
+    const result = await this.connect(camera, request);
     if (this.order.replaced(request)) {
       if (typeof result !== 'string') result.source.stop();
+      // 떠난 사이 온 거부는 버리지 않는다. 버리면 돌아올 때 다시 묻는다.
+      if (result === 'denied' && this.phase === 'resting') this.cameraFailed(request, result);
       return { kind: 'superseded' };
     }
+    this.pendingCamera = null;
     this.board.setAsking(false);
     if (typeof result === 'string') {
       return this.order.stale(request)
@@ -268,6 +322,12 @@ export class Inputs extends EventTarget {
   private cameraEvents(request: number): CameraEvents {
     return {
       onEnded: () => {
+        if (this.order.replaced(request)) return;
+        if (this.policy.yields) {
+          this.apply('release');
+          this.board.setNote({ kind: 'camera-failed', reason: 'ended' });
+          return;
+        }
         // 같은 순번으로 바꿔, 그사이 요청한 다른 입력이 있으면 그 입력이 이기게 한다.
         this.show(request, new DemoSource(), { kind: 'demo', reason: 'ended' }, () => {
           this.apply('ended');
@@ -275,7 +335,8 @@ export class Inputs extends EventTarget {
       },
       onPaused: (paused) => {
         // 끄지 않은 카메라만 알리므로, 멈춤이 오는 카메라는 지금 보이는 카메라다.
-        if (this.state?.kind === 'camera') this.setShown({ kind: 'camera', paused });
+        if (!this.order.replaced(request) && this.state?.kind === 'camera')
+          this.setShown({ kind: 'camera', paused });
       },
     };
   }

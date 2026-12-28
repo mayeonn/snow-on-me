@@ -58,7 +58,9 @@ group('상태 문구', () => {
     expect(describe({ kind: 'demo', reason: 'missing' }, failed, false)?.text).toContain(
       '카메라가 없어요',
     );
-    expect(describe({ kind: 'demo', reason: 'busy' }, failed, false)?.text).toContain('다른 앱');
+    expect(describe({ kind: 'demo', reason: 'busy' }, failed, false)?.text).toContain(
+      '연결하지 못했어요',
+    );
     expect(describe({ kind: 'demo', reason: 'unsupported' }, failed, false)?.text).toContain(
       '브라우저',
     );
